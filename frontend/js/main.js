@@ -18,7 +18,7 @@ document.addEventListener('ah:toggle-theme', toggleTheme);
 
 /* ---------------- Shell ---------------- */
 
-const brand = html`<a class="brand" href="#/"><span class="brand-mark">a</span><span class="brand-name">aivancity<span>hub</span></span></a>`;
+const brand = html`<a class="brand" href="#/" aria-label="aivancity hub"><span class="brand-word"><span>ai</span>vancity</span><span class="brand-tag">hub</span></a>`;
 
 function navLink(item, variant) {
   const label = t(item.label);

@@ -1,128 +1,251 @@
 /* ==========================================================================
-   Design tokens — single source of truth for colour, type, spacing, motion.
-   Light is the default; dark applies via OS preference or [data-theme].
+   Aivancity Hub — Design tokens
+   Source unique pour couleurs, typographie, espacements, formes et motion.
+
+   Alignement sur l'écosystème aivancity (audit du 2 novembre 2026) :
+   - aivancity.ai (thème Drupal « customtheme ») : bleu nuit #232641 (--color-3),
+     or #986e13 (--color-1), crème #f4eee5 (--color-2), lin #e9e4dd (--color-5),
+     gris ardoise #4e4d65 / #5d5f6c / #7b7d8d, or clair #c9973a / #e8c070 sur fond nuit,
+     couleurs « ADN » #0064c6 / #009688 / #e91e63. Montserrat, boutons à 8 px, aucune ombre.
+   - clinique-ia.aivancity.io (Tailwind) : échelle « brand » #eef1f6 → #060a12,
+     bouton principal #1d2a4e, accent or #b58c30 / #92702a, fond #f5f7fa,
+     bordures #e5e7eb / #d1d5db, couleurs sémantiques positive / alert / warn / info.
+
+   Niveaux : 1) primitives (--navy-*, --gold-*, …)  2) sémantique (--bg, --ink, …)
+   3) composants (--btn-*, --input-*, --card-*). Les vues n'utilisent que 2) et 3).
+   Le clair est le thème par défaut ; le sombre s'applique via l'OS ou [data-theme].
    ========================================================================== */
 
 :root {
-  /* Surfaces */
-  --bg: #f3f1ea;
-  --bg-sunken: #ebe8df;
-  --surface: #ffffff;
-  --surface-2: #faf9f5;
-  --line: #e2ded2;
-  --line-strong: #cbc6b8;
+  /* ---------- 1. Primitives ---------- */
+  /* Bleu nuit (échelle « brand » de la clinique + #232641 du site institutionnel) */
+  --navy-50:  #eef1f6;
+  --navy-100: #dfe4ee;
+  --navy-200: #c3cddf;
+  --navy-300: #9aa8c4;
+  --navy-400: #6d7fa3;
+  --navy-500: #2c3a64;
+  --navy-600: #1d2a4e;
+  --navy-700: #131c34;
+  --navy-800: #232641; /* bleu nuit institutionnel (titres, bandeaux) */
+  --navy-900: #0a0f1a;
+  --navy-950: #060a12;
 
-  /* Ink */
-  --ink: #16150f;
-  --ink-2: #45433b;
-  --muted: #77746a;
-  --faint: #a3a094;
+  /* Or aivancity */
+  --gold-50:  #fbf6ec;
+  --gold-100: #f4eee5; /* crème institutionnelle */
+  --gold-200: #e5dac3;
+  --gold-300: #e8c070; /* or clair sur fond nuit */
+  --gold-400: #c9973a; /* filet or des bandeaux */
+  --gold-500: #b58c30;
+  --gold-600: #986e13; /* or institutionnel — couleur d'accent */
+  --gold-700: #7a5810;
+  --gold-800: #6f5620;
+
+  /* Neutres (ardoise institutionnelle + gris de la clinique) */
+  --slate-50:  #f5f7fa;
+  --slate-100: #eef0f4;
+  --slate-200: #e5e7eb;
+  --slate-300: #d1d5db;
+  --slate-400: #9ca3af;
+  --slate-500: #7b7d8d;
+  --slate-600: #5d5f6c;
+  --slate-700: #4e4d65;
+  --white: #ffffff;
+
+  /* Couleurs « ADN » du site — réservées aux catégories (cours, assistants) */
+  --adn-blue: #0064c6;
+  --adn-teal: #009688;
+  --adn-pink: #e91e63;
+  --adn-green: #2e6140;
+
+  /* ---------- 2. Sémantique ---------- */
+  /* Fonds & surfaces */
+  --bg: var(--slate-50);
+  --bg-sunken: var(--slate-100);
+  --surface: var(--white);
+  --surface-2: #fafbfc;
+  --surface-cream: var(--gold-100);
+  --surface-inverse: var(--navy-800);
+
+  /* Bordures */
+  --line: var(--slate-200);
+  --line-strong: var(--slate-300);
+
+  /* Texte */
+  --ink: var(--navy-800);
+  --ink-2: var(--slate-700);
+  --muted: var(--slate-600);
+  --faint: var(--slate-400);
+  --on-inverse: #ffffff;
+  --on-inverse-muted: rgba(255, 255, 255, 0.68);
   --on-accent: #ffffff;
 
-  /* Brand */
-  --accent: #ff4f1f;
-  --accent-ink: #d93a0e;
-  --accent-soft: #ffe6dc;
-  --cobalt: #2346ff;
-  --cobalt-soft: #e2e7ff;
-  --lime: #c8f03c;
-  --lime-ink: #3d4a00;
+  /* Marque */
+  --primary: var(--navy-600);
+  --primary-hover: var(--navy-700);
+  --on-primary: #ffffff;
+  --primary-soft: var(--navy-50);
+  --accent: var(--gold-600);
+  --accent-hover: var(--gold-700);
+  --accent-ink: var(--gold-700);
+  --accent-soft: var(--gold-100);
+  --accent-bright: var(--gold-300);
+  --rule: var(--gold-400);
 
-  /* Status */
-  --ok: #0f9d68;
-  --ok-soft: #dcf5ea;
-  --warn: #c98700;
-  --warn-soft: #fbefd2;
-  --danger: #db3237;
-  --danger-soft: #fde2e2;
+  /* Sémantique d'état (palette de la clinique) */
+  --ok: #2d8870;   --ok-soft: #e0f1ec;   --ok-ink: #144d3f;
+  --warn: #dd7400; --warn-soft: #fff3df; --warn-ink: #7a4b00; --warn-line: #f8d9a6;
+  --danger: #b21e3f; --danger-soft: #fbe1e6; --danger-ink: #7a1a25;
+  --info: #0b4f8a; --info-soft: #e7f1fb; --info-ink: #0b4f8a;
 
-  /* Event palette (categorical, used for course colours) */
-  --c1: #ff4f1f; --c2: #2346ff; --c3: #0f9d68; --c4: #b04bff; --c5: #e8a100; --c6: #0098b8;
+  /* Catégories (cours, assistants) — couleurs officielles uniquement */
+  --c1: var(--adn-blue); --c2: var(--adn-teal); --c3: var(--adn-pink);
+  --c4: var(--gold-600); --c5: var(--adn-green); --c6: var(--slate-700);
 
-  /* Type */
-  --font-display: 'Bricolage Grotesque', 'Inter', system-ui, sans-serif;
-  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
+  /* Alias de compatibilité (référencés par le JS / anciennes vues) */
+  --cobalt: var(--info);
+  --cobalt-soft: var(--info-soft);
+  --lime: var(--accent-soft);
+  --lime-ink: var(--accent-ink);
 
-  --fs-xs: 0.75rem;
-  --fs-sm: 0.8125rem;
-  --fs-md: 0.9375rem;
-  --fs-lg: 1.125rem;
-  --fs-xl: 1.5rem;
-  --fs-2xl: clamp(1.75rem, 1.2rem + 2vw, 2.5rem);
-  --fs-hero: clamp(2.25rem, 1.4rem + 3.6vw, 4rem);
+  /* Focus */
+  --focus: var(--navy-500);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--navy-500) 22%, transparent);
 
-  /* Space & shape */
-  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
-  --radius-sm: 8px;
-  --radius: 14px;
-  --radius-lg: 22px;
-  --radius-pill: 999px;
+  /* ---------- Typographie ---------- */
+  --font-brand: 'Playfair', Georgia, 'Times New Roman', serif;     /* logotype uniquement */
+  --font-display: 'Montserrat', 'Inter', system-ui, sans-serif;    /* titres, surtitres, chiffres clés */
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; /* texte courant, UI */
+  --font-mono: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas, monospace; /* code */
 
-  --shadow-1: 0 1px 0 rgba(22, 21, 15, 0.04), 0 1px 2px rgba(22, 21, 15, 0.06);
-  --shadow-2: 0 2px 4px rgba(22, 21, 15, 0.04), 0 12px 32px -8px rgba(22, 21, 15, 0.14);
-  --shadow-3: 0 24px 64px -12px rgba(22, 21, 15, 0.28);
-  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  --fs-2xs: 0.6875rem;  /* 11 — surtitres en capitales */
+  --fs-xs: 0.75rem;     /* 12 — légendes, badges */
+  --fs-sm: 0.8125rem;   /* 13 — UI dense, boutons compacts */
+  --fs-md: 0.9375rem;   /* 15 — texte courant (valeur dominante du site) */
+  --fs-lg: 1.125rem;    /* 18 — titres de carte */
+  --fs-xl: 1.375rem;    /* 22 — titres de section */
+  --fs-2xl: clamp(1.5rem, 1.25rem + 1vw, 1.8125rem);  /* 24 → 29 — titres de page (h2 du site) */
+  --fs-hero: clamp(1.875rem, 1.4rem + 1.6vw, 2.5rem); /* 30 → 40 — display (h1 du site : 36) */
 
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --dur: 180ms;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
 
-  --sidebar-w: 248px;
+  --lh-tight: 1.15;
+  --lh-snug: 1.3;
+  --lh-body: 1.55;
+  --lh-relaxed: 1.65;
+
+  --ls-display: -0.01em;
+  --ls-heading: 0;
+  --ls-caps: 0.14em;   /* surtitres (site : 2,3 px sur 11,5 px) */
+  --ls-label: 0.02em;
+
+  /* ---------- Espacements (base 4) ---------- */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px;
+
+  /* ---------- Formes ---------- */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius: 8px;        /* boutons, champs, puces — valeur du site */
+  --radius-md: 12px;
+  --radius-lg: 16px;    /* cartes */
+  --radius-xl: 24px;    /* grandes cartes, feuilles mobiles */
+  --radius-pill: 999px; /* uniquement indicateurs ronds / interrupteurs */
+
+  /* Ombres : quasi absentes, comme sur les deux sites */
+  --shadow-1: 0 1px 2px rgba(19, 28, 52, 0.05);
+  --shadow-2: 0 4px 16px -4px rgba(19, 28, 52, 0.12);
+  --shadow-3: 0 16px 48px -12px rgba(19, 28, 52, 0.28);
+
+  /* ---------- Motion ---------- */
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur: 160ms;
+  --dur-slow: 280ms;
+
+  /* ---------- 3. Composants ---------- */
+  --control-h: 40px;
+  --control-h-sm: 32px;
+  --control-h-lg: 48px;
+  --input-h: 44px;
+
+  --sidebar-w: 256px;
   --topbar-h: 64px;
 
   color-scheme: light;
 }
 
+/* ---------- Thème sombre : bleu nuit profond, or clair ---------- */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #11110f;
-    --bg-sunken: #0b0b0a;
-    --surface: #1a1a17;
-    --surface-2: #20201c;
-    --line: #2d2c27;
-    --line-strong: #3e3d36;
-    --ink: #f3f1ea;
-    --ink-2: #cfccc1;
-    --muted: #9b988c;
-    --faint: #6d6a60;
-    --accent: #ff6a3d;
-    --accent-ink: #ff8a64;
-    --accent-soft: #3a1d12;
-    --cobalt: #7d93ff;
-    --cobalt-soft: #1c2242;
-    --lime-ink: #d8f56a;
-    --ok: #3ccf95; --ok-soft: #10302a;
-    --warn: #f0b93a; --warn-soft: #33290f;
-    --danger: #ff6b6f; --danger-soft: #3b1718;
-    --shadow-1: 0 1px 0 rgba(0, 0, 0, 0.3);
-    --shadow-2: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
-    --shadow-3: 0 24px 64px -12px rgba(0, 0, 0, 0.75);
+    --bg: var(--navy-900);
+    --bg-sunken: #070b14;
+    --surface: #111930;
+    --surface-2: #151e38;
+    --surface-cream: #1f1d1a;
+    --surface-inverse: #18223f;
+    --line: #232d4a;
+    --line-strong: #34405f;
+    --ink: var(--navy-50);
+    --ink-2: var(--navy-200);
+    --muted: var(--navy-300);
+    --faint: var(--navy-400);
+    --primary: var(--navy-50);
+    --primary-hover: #ffffff;
+    --on-primary: var(--navy-700);
+    --primary-soft: #1a2442;
+    --accent: var(--gold-400);
+    --accent-hover: var(--gold-300);
+    --accent-ink: var(--gold-300);
+    --accent-soft: #2a2316;
+    --on-accent: var(--navy-900);
+    --ok: #4fbf9f; --ok-soft: #102a24; --ok-ink: #8fdcc4;
+    --warn: #f0a24a; --warn-soft: #2e2210; --warn-ink: #f5c98a; --warn-line: #5a3f14;
+    --danger: #f0708c; --danger-soft: #34141d; --danger-ink: #f7a9ba;
+    --info: #7fb6ea; --info-soft: #11243c; --info-ink: #a9cdf1;
+    --c1: #5b9ee6; --c2: #3cbfae; --c3: #f0628f; --c4: #d0a54a; --c5: #6fae84; --c6: #a3a2c0;
+    --focus: var(--gold-300);
+    --ring: 0 0 0 3px color-mix(in srgb, var(--gold-300) 30%, transparent);
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-2: 0 8px 24px -6px rgba(0, 0, 0, 0.55);
+    --shadow-3: 0 20px 56px -12px rgba(0, 0, 0, 0.7);
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #11110f;
-  --bg-sunken: #0b0b0a;
-  --surface: #1a1a17;
-  --surface-2: #20201c;
-  --line: #2d2c27;
-  --line-strong: #3e3d36;
-  --ink: #f3f1ea;
-  --ink-2: #cfccc1;
-  --muted: #9b988c;
-  --faint: #6d6a60;
-  --accent: #ff6a3d;
-  --accent-ink: #ff8a64;
-  --accent-soft: #3a1d12;
-  --cobalt: #7d93ff;
-  --cobalt-soft: #1c2242;
-  --lime-ink: #d8f56a;
-  --ok: #3ccf95; --ok-soft: #10302a;
-  --warn: #f0b93a; --warn-soft: #33290f;
-  --danger: #ff6b6f; --danger-soft: #3b1718;
-  --shadow-1: 0 1px 0 rgba(0, 0, 0, 0.3);
-  --shadow-2: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
-  --shadow-3: 0 24px 64px -12px rgba(0, 0, 0, 0.75);
+  --bg: var(--navy-900);
+  --bg-sunken: #070b14;
+  --surface: #111930;
+  --surface-2: #151e38;
+  --surface-cream: #1f1d1a;
+  --surface-inverse: #18223f;
+  --line: #232d4a;
+  --line-strong: #34405f;
+  --ink: var(--navy-50);
+  --ink-2: var(--navy-200);
+  --muted: var(--navy-300);
+  --faint: var(--navy-400);
+  --primary: var(--navy-50);
+  --primary-hover: #ffffff;
+  --on-primary: var(--navy-700);
+  --primary-soft: #1a2442;
+  --accent: var(--gold-400);
+  --accent-hover: var(--gold-300);
+  --accent-ink: var(--gold-300);
+  --accent-soft: #2a2316;
+  --on-accent: var(--navy-900);
+  --ok: #4fbf9f; --ok-soft: #102a24; --ok-ink: #8fdcc4;
+  --warn: #f0a24a; --warn-soft: #2e2210; --warn-ink: #f5c98a; --warn-line: #5a3f14;
+  --danger: #f0708c; --danger-soft: #34141d; --danger-ink: #f7a9ba;
+  --info: #7fb6ea; --info-soft: #11243c; --info-ink: #a9cdf1;
+  --c1: #5b9ee6; --c2: #3cbfae; --c3: #f0628f; --c4: #d0a54a; --c5: #6fae84; --c6: #a3a2c0;
+  --focus: var(--gold-300);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--gold-300) 30%, transparent);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 8px 24px -6px rgba(0, 0, 0, 0.55);
+  --shadow-3: 0 20px 56px -12px rgba(0, 0, 0, 0.7);
   color-scheme: dark;
 }
