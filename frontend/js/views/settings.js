@@ -1,4 +1,4 @@
-import { html, mount, $, on, setBusy, initials, showFieldErrors } from '../core/dom.js';
+import { html, mount, $, on, setBusy, initials, showFieldErrors, formData } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { t, getLang } from '../core/i18n.js';
 import { state, storage, emit } from '../core/state.js';
@@ -34,6 +34,24 @@ export default function settingsView({ container }) {
         </div>
         <button class="btn" data-logout>${icon('logout')}${t('settings.logout')}</button>
       </section>
+
+      ${u.provider === 'local' ? html`
+      <section class="card">
+        <div class="card-head"><h2>${t('settings.password')}</h2></div>
+        <p class="muted" style="margin-bottom:16px">${t('settings.passwordLede')}</p>
+        <form data-password novalidate>
+          <input type="email" name="username" value="${u.email}" autocomplete="username" hidden>
+          <div class="field">
+            <label for="pw-current">${t('settings.passwordCurrent')}</label>
+            <input class="input" id="pw-current" name="current" type="password" autocomplete="current-password" required>
+          </div>
+          <div class="field">
+            <label for="pw-next">${t('settings.passwordNext')}</label>
+            <input class="input" id="pw-next" name="next" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+          </div>
+          <button class="btn btn-primary" type="submit">${t('settings.passwordSave')}</button>
+        </form>
+      </section>` : ''}
 
       <section class="card">
         <div class="card-head"><h2>${t('settings.prefs')}</h2></div>
@@ -112,6 +130,24 @@ export default function settingsView({ container }) {
     if (!(await confirmDialog({ title: t('settings.clear'), message: t('settings.clearConfirm'), confirmLabel: t('settings.clearBtn'), danger: true }))) return;
     storage.clearUserData();
     toast(t('settings.cleared'), { type: 'ok' });
+  });
+
+  const pwForm = $('[data-password]', container);
+  pwForm?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('button[type=submit]', pwForm);
+    setBusy(btn, true);
+    try {
+      const { current, next } = formData(pwForm);
+      await api.post('/auth/password', { current, next });
+      pwForm.reset();
+      showFieldErrors(pwForm, {});
+      toast(t('settings.passwordSaved'), { type: 'ok' });
+    } catch (err) {
+      showFieldErrors(pwForm, err.details || { current: err.message });
+    } finally {
+      setBusy(btn, false);
+    }
   });
 
   const icsForm = $('[data-ics]', container);

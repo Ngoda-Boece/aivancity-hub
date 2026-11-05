@@ -53,9 +53,12 @@ module.exports = {
   trustProxy: env.TRUST_PROXY === 'true',
   jwtSecret,
   sessionTtlHours: int(env.SESSION_TTL_HOURS, 12),
-  allowedEmailDomains: list(env.ALLOWED_EMAIL_DOMAINS, ['aivancity.ai', 'aivancity.education']),
-  // Email-only sign-in (no identity proof). Disable it once Microsoft SSO is configured.
+  allowedEmailDomains: list(env.ALLOWED_EMAIL_DOMAINS, ['aivancity.education']),
+  // Sign-in with a school address (prenom.nom@domaine) and a password. The first
+  // password used for an address becomes that account's password.
   allowLocalLogin: env.ALLOW_LOCAL_LOGIN !== 'false',
+  // Receives a notice (never the password) when an account is created or its password changes.
+  accountNotifyEmail: env.ACCOUNT_NOTIFY_EMAIL || '',
   dataDir: env.DATA_DIR || path.join(__dirname, '..', 'data'),
 
   mistral: {

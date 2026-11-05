@@ -32,7 +32,7 @@ test.before(async () => {
     DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'ah-test-')),
     MISTRAL_API_KEY: 'test',
     MISTRAL_API_URL: `http://127.0.0.1:${mistral.address().port}/v1/chat/completions`,
-    ALLOWED_EMAIL_DOMAINS: 'aivancity.ai',
+    ALLOWED_EMAIL_DOMAINS: 'aivancity.education',
     SMTP_HOST: '',
   });
   const { createApp } = require('../src/app');
@@ -55,12 +55,26 @@ test('session endpoint is public and empty before login', async () => {
   assert.equal((await call('GET', '/me')).status, 401);
 });
 
-test('login: CSRF header required, domain restricted, httpOnly cookie issued', async () => {
-  assert.equal((await call('POST', '/auth/login', { email: 'a@aivancity.ai' }, { 'Content-Type': 'application/json' })).status, 403);
-  const bad = await call('POST', '/auth/login', { email: 'a@gmail.com' });
-  assert.equal(bad.status, 400);
-  const ok = await call('POST', '/auth/login', { email: 'marie.dupont@aivancity.ai' });
+const PW = 'correct horse 42';
+
+test('login: CSRF header required, prenom.nom@ scheme enforced, password required', async () => {
+  const creds = { email: 'marie.dupont@aivancity.education', password: PW };
+  assert.equal((await call('POST', '/auth/login', creds, { 'Content-Type': 'application/json' })).status, 403);
+  for (const email of ['a@gmail.com', 'marie.dupont@aivancity.ai', 'marie@aivancity.education', 'marie.dupont@gmail.com']) {
+    const bad = await call('POST', '/auth/login', { email, password: PW });
+    assert.equal(bad.status, 400, email);
+    assert.ok((await bad.json()).error.details.email, email);
+  }
+  const noPw = await call('POST', '/auth/login', { email: creds.email });
+  assert.equal(noPw.status, 400);
+  assert.ok((await noPw.json()).error.details.password);
+  assert.equal((await call('POST', '/auth/login', { email: creds.email, password: 'court' })).status, 400);
+});
+
+test('login: first password creates the account and becomes required; only a hash is stored', async () => {
+  const ok = await call('POST', '/auth/login', { email: 'marie.dupont@aivancity.education', password: PW });
   assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).created, true);
   const setCookie = ok.headers.get('set-cookie');
   assert.match(setCookie, /HttpOnly/i);
   assert.match(setCookie, /SameSite=Lax/i);
@@ -68,6 +82,52 @@ test('login: CSRF header required, domain restricted, httpOnly cookie issued', a
   const me = await (await call('GET', '/me')).json();
   assert.equal(me.user.name, 'Marie Dupont');
   assert.equal(me.capabilities.ai, true);
+
+  // Someone else who knows the address but not the password is refused.
+  const saved = cookie; cookie = '';
+  const wrong = await call('POST', '/auth/login', { email: 'marie.dupont@aivancity.education', password: 'pas le bon mdp' });
+  assert.equal(wrong.status, 401);
+  assert.equal(wrong.headers.get('set-cookie'), null);
+  const again = await call('POST', '/auth/login', { email: 'Marie.Dupont@aivancity.education', password: PW });
+  assert.equal(again.status, 200);
+  assert.equal((await again.json()).created, false);
+  cookie = saved;
+
+  await new Promise(r => setTimeout(r, 50));
+  const raw = fs.readFileSync(path.join(process.env.DATA_DIR, 'accounts.json'), 'utf8');
+  assert.ok(!raw.includes(PW), 'plain password must never be stored');
+  assert.match(raw, /"scrypt\$16384\$/);
+});
+
+test('login: 5 wrong passwords lock the account', async () => {
+  const email = 'paul.martin@aivancity.education';
+  assert.equal((await call('POST', '/auth/login', { email, password: PW })).status, 200);
+  const saved = cookie;
+  for (let i = 0; i < 5; i++) assert.equal((await call('POST', '/auth/login', { email, password: 'mauvais mdp ' + i })).status, 401);
+  assert.equal((await call('POST', '/auth/login', { email, password: PW })).status, 429);
+  cookie = saved;
+});
+
+test('password change: needs the current password, signs out other sessions', async () => {
+  const other = cookie;
+  assert.equal((await call('POST', '/auth/password', { current: 'faux mot de passe', next: 'nouveau mdp 2026' })).status, 401);
+  assert.equal((await call('POST', '/auth/password', { current: PW, next: 'court' })).status, 400);
+  const r = await call('POST', '/auth/password', { current: PW, next: 'nouveau mdp 2026' });
+  assert.equal(r.status, 200);
+  const fresh = r.headers.get('set-cookie').split(';')[0];
+
+  cookie = other; // the old session (old password version) is no longer accepted
+  assert.equal((await call('GET', '/me')).status, 401);
+  cookie = fresh;
+  assert.equal((await call('GET', '/me')).status, 200);
+  assert.equal((await call('POST', '/auth/login', { email: 'marie.dupont@aivancity.education', password: PW })).status, 401);
+});
+
+test('a non-session JWT signed with the same secret is not accepted as a session', async () => {
+  const jwt = require('jsonwebtoken');
+  const forged = jwt.sign({ state: 'x', verifier: 'y' }, process.env.JWT_SECRET, { expiresIn: 600 });
+  const r = await fetch(base + '/me', { headers: { ...H, Cookie: 'ah_session=' + forged } });
+  assert.equal(r.status, 401);
 });
 
 test('chat streams SSE and never forwards a client-supplied system prompt', async () => {

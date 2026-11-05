@@ -23,4 +23,10 @@ const isTime = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
 const toMinutes = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const isEmail = v => typeof v === 'string' && v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
-module.exports = { Validator, isDate, isTime, toMinutes, isEmail };
+/** School naming scheme: prenom.nom@domaine (hyphenated names and a trailing number allowed). */
+const NAME_PART = '[a-z]+(?:-[a-z]+)*';
+const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const isSchoolEmail = (v, domains) => isEmail(v) &&
+  new RegExp(`^${NAME_PART}\\.${NAME_PART}\\d*@(?:${domains.map(escapeRe).join('|')})$`).test(v);
+
+module.exports = { Validator, isDate, isTime, toMinutes, isEmail, isSchoolEmail };

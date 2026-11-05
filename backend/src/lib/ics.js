@@ -95,16 +95,33 @@ function parseRrule(value) {
     interval: Math.max(1, parseInt(rule.INTERVAL || '1', 10)),
     count: rule.COUNT ? parseInt(rule.COUNT, 10) : null,
     until: rule.UNTIL ? parseDate({ value: rule.UNTIL, params: {} })?.ts : null,
-    byDay: rule.BYDAY ? rule.BYDAY.split(',').map(d => DAY_CODES.indexOf(d.slice(-2))).filter(i => i >= 0) : null,
+    // De-duplicated and sorted: at most 7 days, whatever the feed repeats.
+    byDay: rule.BYDAY
+      ? [...new Set(rule.BYDAY.split(',', 50).map(d => DAY_CODES.indexOf(d.slice(-2))).filter(i => i >= 0))].sort((a, b) => a - b)
+      : null,
   };
 }
+
+/*
+ * Limits that keep expansion cheap whatever a feed contains: the server is a
+ * single event loop, so one hostile calendar must not be able to block it.
+ */
+const MAX_EVENTS = 5000;          // VEVENTs read from one feed
+const MAX_STEPS = 2000;           // recurrence periods walked per event
+const MAX_OCCURRENCES = 5000;     // occurrences returned for one window
+const LOOKBACK_MS = 32 * DAY_MS;  // occurrences that start before `from` but may still overlap it
 
 function parseEvents(text) {
   const events = [];
   let cur = null;
   for (const raw of unfold(text)) {
     if (raw === 'BEGIN:VEVENT') { cur = { exdates: new Set() }; continue; }
-    if (raw === 'END:VEVENT') { if (cur && cur.start) events.push(cur); cur = null; continue; }
+    if (raw === 'END:VEVENT') {
+      if (cur && cur.start) events.push(cur);
+      cur = null;
+      if (events.length >= MAX_EVENTS) break;
+      continue;
+    }
     if (!cur) continue;
     const prop = parseLine(raw);
     if (!prop) continue;
@@ -130,7 +147,17 @@ function parseEvents(text) {
   return events;
 }
 
-function* occurrences(ev, to) {
+/** First recurrence period worth walking: periods ending well before `from` are skipped. */
+function firstStep(r, base, from) {
+  if (r.count != null) return 0; // COUNT is counted from DTSTART, so the walk must start there
+  const ahead = from - LOOKBACK_MS - base;
+  if (ahead <= 0) return 0;
+  if (r.freq === 'DAILY') return Math.floor(ahead / (r.interval * DAY_MS));
+  if (r.freq === 'WEEKLY') return Math.max(0, Math.floor(ahead / (r.interval * 7 * DAY_MS)) - 1);
+  return Math.max(0, Math.floor(ahead / (r.interval * 31 * DAY_MS)) - 1); // MONTHLY: conservative
+}
+
+function* occurrences(ev, from, to) {
   const { wall, tz } = ev.start;
   const r = ev.rrule;
   if (!r || !['DAILY', 'WEEKLY', 'MONTHLY'].includes(r.freq)) {
@@ -141,8 +168,10 @@ function* occurrences(ev, to) {
   const limit = Math.min(to, r.until ?? Infinity);
   let emitted = 0;
   const base = Date.UTC(wall.y, wall.mo, wall.d); // calendar-day arithmetic in UTC
+  const start = firstStep(r, base, from);
+  const byDay = r.byDay?.length ? r.byDay : [new Date(base).getUTCDay()];
 
-  for (let step = 0; step < 2000; step++) {
+  for (let step = start; step < start + MAX_STEPS; step++) {
     let days;
     if (r.freq === 'DAILY') days = [base + step * r.interval * DAY_MS];
     else if (r.freq === 'MONTHLY') {
@@ -150,15 +179,16 @@ function* occurrences(ev, to) {
       days = [dt.getTime()];
     } else {
       const weekStart = base - new Date(base).getUTCDay() * DAY_MS + step * r.interval * 7 * DAY_MS;
-      const byDay = r.byDay?.length ? r.byDay : [new Date(base).getUTCDay()];
-      days = [...byDay].sort((a, b) => a - b).map(i => weekStart + i * DAY_MS).filter(d => d >= base);
+      days = byDay.map(i => weekStart + i * DAY_MS).filter(d => d >= base);
     }
     for (const day of days) {
+      if (day > limit + DAY_MS) return; // cheap day-level check before any time-zone maths
+      if (r.count != null && emitted >= r.count) return;
+      emitted++;
+      if (day < from - LOOKBACK_MS) continue; // counted for COUNT, but far before the window
       const dt = new Date(day);
       const ts = at(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
       if (ts > limit) return;
-      if (r.count != null && emitted >= r.count) return;
-      emitted++;
       yield ts;
     }
   }
@@ -174,10 +204,12 @@ function expandCalendar(text, from, to) {
   const out = [];
 
   for (const ev of events) {
+    if (out.length >= MAX_OCCURRENCES) break;
     if (ev.status === 'CANCELLED') continue;
     const duration = ev.end ? ev.end.ts - ev.start.ts : (ev.start.allDay ? DAY_MS : 3600000);
-    const series = ev.recurrenceId ? [ev.start.ts] : occurrences(ev, to);
+    const series = ev.recurrenceId ? [ev.start.ts] : occurrences(ev, from, to);
     for (const ts of series) {
+      if (out.length >= MAX_OCCURRENCES) break;
       if (!ev.recurrenceId && (ev.exdates.has(ts) || overrides.has(`${ev.uid}|${ts}`))) continue;
       if (ts + duration < from || ts > to) continue;
       out.push({

@@ -9,14 +9,14 @@ import { navigate } from '../core/router.js';
 
 export default function loginView({ container, query }) {
   const cfg = state.authConfig || {};
-  const domain = cfg.domains?.[0] || 'aivancity.ai';
+  const domain = cfg.domains?.[0] || 'aivancity.education';
 
   mount(container, html`
     <div class="auth">
       <section class="auth-hero">
         <div class="auth-grid"></div>
         <div class="auth-orb"></div>
-        <a class="brand" href="#/login"><span class="brand-mark">a</span><span class="brand-name">aivancity<span>hub</span></span></a>
+        <a class="brand" href="#/login" aria-label="aivancity hub"><span class="brand-word"><span>ai</span>vancity</span><span class="brand-tag">hub</span></a>
         <h1>${t('login.heroA')} <em>${t('login.heroB')}</em></h1>
         <p class="lede">${t('login.lede')}</p>
         <ul class="auth-features">
@@ -51,7 +51,12 @@ export default function loginView({ container, query }) {
             <form novalidate data-form>
               <div class="field">
                 <label for="email">${t('login.email')}</label>
-                <input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="prenom.nom@${domain}" required autofocus>
+                <input class="input" id="email" name="email" type="email" autocomplete="username" inputmode="email" placeholder="prenom.nom@${domain}" required autofocus>
+              </div>
+              <div class="field">
+                <label for="password">${t('login.password')}</label>
+                <input class="input" id="password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required>
+                <span class="hint">${t('login.passwordHint')}</span>
               </div>
               <div class="field">
                 <label for="name">${t('login.name')} <span class="faint">(${t('common.optional')})</span></label>

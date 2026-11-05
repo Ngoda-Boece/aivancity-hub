@@ -57,6 +57,42 @@ test('ICS: TZID conversion, weekly RRULE with BYDAY/UNTIL, EXDATE and overrides'
   assert.equal(ev.find(e => e.title.includes('hiver')).start, '2026-11-02T08:00:00.000Z'); // CET = UTC+1
 });
 
+test('ICS: hostile feeds cannot block the server (duplicated BYDAY, ancient DTSTART, many events)', () => {
+  const from = Date.parse('2026-10-05'), to = Date.parse('2026-10-19');
+  const hostile = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT', 'UID:dos', 'SUMMARY:x', 'DTSTART;TZID=Europe/Paris:19900101T090000',
+    `RRULE:FREQ=WEEKLY;BYDAY=${Array(1000).fill('MO').join(',')}`, 'END:VEVENT',
+    ...Array.from({ length: 300 }, (_, i) => [
+      'BEGIN:VEVENT', `UID:e${i}`, 'SUMMARY:y', 'DTSTART;TZID=Europe/Paris:19900101T090000',
+      'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU', 'END:VEVENT',
+    ]).flat(),
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const t0 = Date.now();
+  const ev = expandCalendar(hostile, from, to);
+  const ms = Date.now() - t0;
+  assert.ok(ms < 1500, `expansion took ${ms} ms`); // was ~50 s for the first event alone
+  // The duplicated BYDAY yields one Monday per week, not 1000.
+  assert.equal(ev.filter(e => e.id.startsWith('dos|')).length, 2);
+  // An event starting in 1990 still shows its occurrences inside the window.
+  assert.equal(ev.filter(e => e.id.startsWith('e0|')).length, 14);
+});
+
+test('ICS: COUNT is still counted from DTSTART when skipping ahead', () => {
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT', 'UID:c', 'SUMMARY:c', 'DTSTART:20260105T090000Z', 'RRULE:FREQ=WEEKLY;COUNT=3', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:d', 'SUMMARY:d', 'DTSTART:20200106T090000Z', 'RRULE:FREQ=DAILY;INTERVAL=2', 'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  assert.equal(expandCalendar(ics, Date.parse('2026-01-01'), Date.parse('2026-02-28')).filter(e => e.title === 'c').length, 3);
+  const d = expandCalendar(ics, Date.parse('2026-10-01'), Date.parse('2026-10-11')).filter(e => e.title === 'd');
+  // 2020-01-06 + 2k days: the 2026-10 dates on the same parity, every other day
+  assert.equal(d.length, 5);
+  for (const e of d) assert.equal((Date.parse(e.start) - Date.parse('2020-01-06T09:00:00Z')) / 86400000 % 2, 0);
+});
+
 test('SSRF guard: private and loopback addresses are rejected', () => {
   for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.0.4', '172.20.0.1', '169.254.169.254', '::1', 'fd00::1', '::ffff:127.0.0.1']) {
     assert.ok(isPrivateAddress(ip), ip);

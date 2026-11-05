@@ -30,7 +30,7 @@ cp .env.example .env      # puis renseignez au moins MISTRAL_API_KEY
 npm run dev               # http://localhost:3000
 ```
 
-Sans aucune configuration, l'application marche déjà : on se connecte avec une adresse `@aivancity.ai`, et le planning, les notes et les événements affichent des **données de démonstration clairement étiquetées**. Chaque service s'active dès que sa variable est renseignée (voir `backend/.env.example`).
+Sans aucune configuration, l'application marche déjà : on se connecte avec son adresse `prenom.nom@aivancity.education` et un mot de passe (le premier saisi devient celui du compte), et le planning, les notes et les événements affichent des **données de démonstration clairement étiquetées**. Chaque service s'active dès que sa variable est renseignée (voir `backend/.env.example`).
 
 | Pour activer… | Variable(s) |
 |---|---|
@@ -96,7 +96,7 @@ frontend/
 
 ## Sécurité
 
-- **Aucun mot de passe** n'est demandé ni stocké. La connexion passe soit par le SSO Microsoft (OAuth 2.0 + PKCE), soit par une adresse e-mail limitée aux domaines de l'école. Ce second mode est déclaratif : il faut le désactiver (`ALLOW_LOCAL_LOGIN=false`) dès que le SSO est en place.
+- La connexion passe soit par le SSO Microsoft (OAuth 2.0 + PKCE), soit par un compte Hub : adresse `prenom.nom@aivancity.education` + mot de passe. Le premier mot de passe saisi pour une adresse crée le compte ; il se change dans Paramètres (ce qui déconnecte les autres appareils). Seule une empreinte scrypt salée est stockée (`DATA_DIR/accounts.json`), jamais le mot de passe. 5 échecs bloquent l'adresse 15 minutes. L'administrateur (`ACCOUNT_NOTIFY_EMAIL`) reçoit un avis à chaque création de compte ; si une adresse a été réservée par quelqu'un d'autre : `npm run accounts -- remove <adresse>`.
 - La session est stockée dans un cookie `HttpOnly` + `SameSite=Lax`. Chaque requête qui modifie des données doit porter un en-tête anti-CSRF.
 - La CSP est stricte (`script-src 'self'`). Le frontend utilise des templates qui échappent automatiquement le contenu, et le Markdown des IA est rendu sans aucun HTML actif.
 - Le chat est soumis à une limite de débit (15/min, 300/jour par utilisateur), son historique est validé côté serveur et les rôles `system` envoyés par le client sont rejetés.

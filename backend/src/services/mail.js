@@ -44,4 +44,22 @@ async function sendAsStudent({ session, user, to, subject, html }) {
   return { sent: false, via: 'mailto' };
 }
 
-module.exports = { sendAsStudent };
+/**
+ * Security notice to the Hub administrator (account created, password changed).
+ * Sent through the SMTP service account; without SMTP it is only logged.
+ * It never contains a password.
+ */
+async function notifyAdmin({ subject, lines }) {
+  console.info(`[accounts] ${subject} — ${lines.join(' · ')}`);
+  if (!config.accountNotifyEmail || !config.smtp.enabled) return { sent: false };
+  const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  await smtpTransport().sendMail({
+    from: `"Aivancity Hub" <${config.smtp.from}>`,
+    to: config.accountNotifyEmail,
+    subject: `[Aivancity Hub] ${subject}`,
+    html: `<p>${lines.map(esc).join('<br>')}</p><p>Si ce n’est pas l’étudiant concerné, supprimez le compte : <code>npm run accounts -- remove &lt;adresse&gt;</code>.</p>`,
+  });
+  return { sent: true };
+}
+
+module.exports = { sendAsStudent, notifyAdmin };

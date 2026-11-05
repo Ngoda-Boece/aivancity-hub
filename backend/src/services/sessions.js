@@ -22,7 +22,10 @@ setInterval(() => {
 
 function createSession(res, user, extra = {}) {
   const sid = crypto.randomUUID();
-  const token = jwt.sign({ sid, email: user.email, name: user.name, provider: user.provider }, config.jwtSecret, {
+  const claims = { sid, email: user.email, name: user.name, provider: user.provider, typ: 'session' };
+  // Local accounts: a password change invalidates sessions signed with the old version.
+  if (user.passwordVersion != null) claims.pv = user.passwordVersion;
+  const token = jwt.sign(claims, config.jwtSecret, {
     expiresIn: Math.floor(TTL_MS / 1000),
   });
   volatile.set(sid, { ...extra, expires: Date.now() + TTL_MS });
@@ -41,8 +44,10 @@ function readSession(req) {
   if (!token) return null;
   try {
     const payload = jwt.verify(token, config.jwtSecret);
+    if (payload.typ !== 'session' || !payload.email) return null;
     return {
       sid: payload.sid,
+      passwordVersion: payload.pv ?? null,
       user: { email: payload.email, name: payload.name, provider: payload.provider },
       state: volatile.get(payload.sid) || null,
     };

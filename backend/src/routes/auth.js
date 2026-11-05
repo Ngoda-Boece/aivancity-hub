@@ -6,7 +6,10 @@ const config = require('../config');
 const microsoft = require('../services/microsoft');
 const { createSession, destroySession } = require('../services/sessions');
 const { HttpError, asyncRoute } = require('../lib/http');
-const { Validator, isEmail } = require('../lib/validate');
+const accounts = require('../services/accounts');
+const { notifyAdmin } = require('../services/mail');
+const { requireAuth } = require('../middleware/auth');
+const { Validator, isSchoolEmail } = require('../lib/validate');
 const { nameFromEmail, cleanText } = require('../lib/text');
 const { rateLimit } = require('../lib/rateLimit');
 
@@ -31,25 +34,71 @@ router.get('/auth/config', (_req, res) => {
   });
 });
 
+const PASSWORD_MIN = 8;
+const PASSWORD_MAX = 128;
+const passwordOk = p => typeof p === 'string' && p.length >= PASSWORD_MIN && p.length <= PASSWORD_MAX;
+const passwordRule = `Entre ${PASSWORD_MIN} et ${PASSWORD_MAX} caractères.`;
+
+function localUser(email, account) {
+  return { email, name: account.name || nameFromEmail(email), provider: 'local', passwordVersion: account.version };
+}
+
 /**
- * Email-only sign-in. It cannot prove identity (only Microsoft SSO can), so it
- * is restricted to school domains and asks for no password: the hub never
- * handles school credentials.
+ * Sign-in with a school address (prenom.nom@domaine) and a password. The first
+ * password used for an address creates the account; afterwards it is required.
+ * The administrator is notified of every new account (address only).
  */
-router.post('/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 20, name: 'login' }), (req, res) => {
+router.post('/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 20, name: 'login' }), asyncRoute(async (req, res) => {
   if (!config.allowLocalLogin) throw new HttpError(403, 'local_login_disabled', 'Utilisez la connexion Microsoft.');
 
   const email = cleanText(req.body?.email, 254).toLowerCase();
   const name = cleanText(req.body?.name, 80);
+  const password = req.body?.password;
+  const domains = config.allowedEmailDomains;
   new Validator()
-    .check(isEmail(email), 'email', 'Adresse e-mail invalide.')
-    .check(!isEmail(email) || domainAllowed(email), 'email', `Utilisez votre adresse ${config.allowedEmailDomains.map(d => '@' + d).join(' ou ')}.`)
+    .check(isSchoolEmail(email, domains), 'email', `Utilisez votre adresse prenom.nom@${domains[0]}.`)
+    .check(passwordOk(password), 'password', passwordRule)
     .done();
 
-  const user = { email, name: name || nameFromEmail(email), provider: 'local' };
+  const result = await accounts.signIn(email, password, name || nameFromEmail(email));
+  if (result.status === 'locked') {
+    res.setHeader('Retry-After', Math.ceil(result.retryAfterMs / 1000));
+    throw new HttpError(429, 'account_locked', 'Trop d’essais : compte bloqué 15 minutes.');
+  }
+  if (result.status === 'wrong') throw new HttpError(401, 'bad_credentials', 'E-mail ou mot de passe incorrect.', { password: 'E-mail ou mot de passe incorrect.' });
+
+  if (result.status === 'created') {
+    notifyAdmin({
+      subject: `Nouveau compte : ${email}`,
+      lines: [`Adresse : ${email}`, `Nom : ${result.account.name}`, `Créé le : ${result.account.createdAt}`, `IP : ${req.ip}`],
+    }).catch(err => console.error('[accounts] Notification failed:', err.message));
+  }
+  const user = localUser(email, result.account);
   createSession(res, user);
-  res.json({ user });
-});
+  res.json({ user: { email: user.email, name: user.name, provider: user.provider }, created: result.status === 'created' });
+}));
+
+router.post('/auth/password', requireAuth, rateLimit({ windowMs: 15 * 60 * 1000, max: 10, name: 'password' }), asyncRoute(async (req, res) => {
+  if (req.user.provider !== 'local') throw new HttpError(400, 'not_local', 'Votre mot de passe est géré par Microsoft.');
+  const { current, next } = req.body || {};
+  new Validator()
+    .check(typeof current === 'string' && current.length > 0, 'current', 'Saisissez votre mot de passe actuel.')
+    .check(passwordOk(next), 'next', passwordRule)
+    .check(!passwordOk(next) || next !== current, 'next', 'Choisissez un mot de passe différent de l’actuel.')
+    .done();
+
+  const result = await accounts.changePassword(req.user.email, current, next);
+  if (result.status === 'wrong') throw new HttpError(401, 'bad_credentials', 'Mot de passe actuel incorrect.', { current: 'Mot de passe actuel incorrect.' });
+  if (result.status !== 'ok') throw new HttpError(404, 'no_account', 'Compte introuvable, reconnectez-vous.');
+
+  notifyAdmin({
+    subject: `Mot de passe modifié : ${req.user.email}`,
+    lines: [`Adresse : ${req.user.email}`, `Modifié le : ${result.account.passwordChangedAt}`, `IP : ${req.ip}`],
+  }).catch(err => console.error('[accounts] Notification failed:', err.message));
+  // Every session signed with the old password version is now refused; this one gets a fresh cookie.
+  createSession(res, localUser(req.user.email, result.account));
+  res.json({ ok: true });
+}));
 
 router.get('/auth/microsoft', (_req, res) => {
   if (!config.microsoft.enabled) throw new HttpError(404, 'ms_disabled', 'Connexion Microsoft non configurée.');
