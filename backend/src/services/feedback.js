@@ -49,4 +49,22 @@ async function takeUnnotified(limit = 20) {
   return results;
 }
 
-module.exports = { add, lastRatingAt, takeUnnotified };
+/** Ratings and messages since a date, for the admin dashboard. */
+async function summary(since) {
+  const d1 = db();
+  let rows;
+  if (d1) rows = (await d1.prepare('SELECT kind, rating, message, created FROM feedback WHERE created >= ? ORDER BY created DESC LIMIT 500').bind(since).all()).results;
+  else {
+    try { rows = fs.readFileSync(file(), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(r => r.created >= since).reverse(); } catch { rows = []; }
+  }
+  const ratings = rows.filter(r => r.kind === 'rating' && r.rating);
+  const dist = [5, 4, 3, 2, 1].map(n => ({ stars: n, count: ratings.filter(r => r.rating === n).length }));
+  return {
+    count: ratings.length,
+    avg: ratings.length ? Math.round((ratings.reduce((a, r) => a + r.rating, 0) / ratings.length) * 10) / 10 : null,
+    dist,
+    recent: rows.filter(r => r.message).slice(0, 12).map(r => ({ kind: r.kind, rating: r.rating || null, message: r.message, created: r.created })),
+  };
+}
+
+module.exports = { add, lastRatingAt, takeUnnotified, summary };

@@ -11,6 +11,7 @@ import storeModule from './services/store.js';
 import notificationsModule from './services/notifications.js';
 import backupModule from './services/backup.js';
 import countersModule from './services/counters.js';
+import usageModule from './services/usage.js';
 import configModule from './config.js';
 import jwt from 'jsonwebtoken';
 
@@ -90,6 +91,8 @@ export default {
       await exclusive(() => JsonStore.persistAll());
       if (result.sent) console.log(`[cron] ${result.sent} notification(s) envoyée(s)`);
       await purgeExpired(env.DB).catch(err => console.warn('[counters] purge:', err.message));
+      // Usage data older than 180 days.
+      if (new Date(event.scheduledTime || Date.now()).getUTCMinutes() < 5) await usageModule.purge().catch(err => console.warn('[usage] purge:', err.message));
       // Daily backup between 03:00 and 03:05 UTC (dailyBackup is idempotent per day).
       const now = new Date(event.scheduledTime || Date.now());
       if (now.getUTCHours() === 3 && now.getUTCMinutes() < 5) {

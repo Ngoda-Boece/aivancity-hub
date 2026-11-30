@@ -44,6 +44,7 @@ function createApp() {
   api.use(require('./routes/sync'));
   api.use(require('./routes/push'));
   api.use(require('./routes/feedback'));
+  api.use(require('./routes/usage'));
 
   api.use(notFound);
   app.use('/api', api);

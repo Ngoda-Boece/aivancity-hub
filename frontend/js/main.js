@@ -16,6 +16,7 @@ import { openModal } from './components/modal.js';
 import { toast } from './components/toast.js';
 import { registerServiceWorker } from './core/pwa.js';
 import { reportClientErrors } from './components/feedback.js';
+import { startUsage, trackView } from './core/analytics.js';
 
 registerServiceWorker();
 
@@ -163,6 +164,7 @@ async function boot() {
       window.scrollTo({ top: 0 });
       maybeWelcome(route);
       maybeWhatsNew(route);
+      if (!route.public) trackView(route.view);
     },
   });
   // Network back → refresh the current screen; installed app → pull to refresh.
@@ -174,3 +176,5 @@ boot();
 
 // Browser errors go to the Worker log (no student data).
 reportClientErrors();
+// Usage measurement (pseudonymous, can be turned off in Settings).
+startUsage();

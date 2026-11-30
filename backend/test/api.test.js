@@ -34,6 +34,7 @@ test.before(async () => {
     MISTRAL_API_URL: `http://127.0.0.1:${mistral.address().port}/v1/chat/completions`,
     ALLOWED_EMAIL_DOMAINS: 'aivancity.education',
     SMTP_HOST: '',
+    ADMIN_EMAILS: 'marie.dupont@aivancity.education',
   });
   const { createApp } = require('../src/app');
   server = createApp().listen(0);
@@ -309,6 +310,41 @@ test('notebook sharing: create, preview, import once, revoke, own link', async (
   assert.equal((await call('GET', '/revision/shared/inexistant-0000000000000')).status, 404);
   assert.equal((await call('DELETE', `/revision/share/${share.token}`)).status, 204);
   assert.equal((await call('GET', `/revision/shared/${share.token}`)).status, 404, 'revoked');
+});
+
+test('usage measurement: pseudonymous, no free text, opt-out, delete, admin dashboard', async () => {
+  const now = Date.now();
+  const r = await call('POST', '/usage', { device: { mobile: true, standalone: true }, events: [
+    { name: 'session_start', ts: now - 5000, sid: 'sess-test-1', props: { lang: 'fr', browser: 'brave' } },
+    { name: 'view', view: 'revise', ts: now - 4000, sid: 'sess-test-1' },
+    { name: 'revise.finish', view: 'revise', ts: now - 3000, sid: 'sess-test-1', props: { cards: 10, score: 8, note: 'un texte libre interdit ici' } },
+    { name: 'assistant.send', view: 'assistant', ts: now - 2000, sid: 'sess-test-1', props: { bot: 'boece' } },
+    { name: 'Nom Invalide !', ts: now, sid: 'sess-test-1' },
+  ] });
+  assert.equal(r.status, 204);
+  const lines = fs.readFileSync(path.join(process.env.DATA_DIR, 'usage.jsonl'), 'utf8').trim().split(/\r?\n/).map(l => JSON.parse(l));
+  assert.equal(lines.length, 4, 'invalid names dropped');
+  assert.ok(lines.every(l => /^[a-f0-9]{16}$/.test(l.uid) && !JSON.stringify(l).includes('marie')), 'pseudonym only');
+  assert.ok(!JSON.stringify(lines).includes('texte libre'), 'no free text kept');
+  assert.equal(lines[0].device, 'mobile|app');
+
+  const dash = await (await call('GET', '/admin/usage?days=30')).json();
+  assert.equal(dash.kpis.activePeriod, 1);
+  assert.equal(dash.kpis.appShare, 100);
+  assert.equal(dash.students[0].who, 'Toi');
+  assert.equal(dash.features.find(x => x.id === 'revise').users, 1);
+  assert.equal(dash.features.find(x => x.id === 'boece').users, 1);
+  assert.ok(dash.features.some(x => !x.users), 'never-used services listed');
+  assert.ok(dash.insights.some(i => /Jamais utilisés/.test(i.text)));
+  assert.equal(dash.funnels.find(x => x.id === 'revise').steps[1].users, 1);
+  assert.ok(dash.me.length >= 3, 'my own timeline');
+
+  // Opt-out: nothing more is recorded; delete erases.
+  assert.deepEqual(await (await call('PUT', '/me/usage', { enabled: false })).json(), { enabled: false });
+  await call('POST', '/usage', { events: [{ name: 'view', view: 'home', ts: Date.now(), sid: 'sess-test-2' }] });
+  assert.equal(fs.readFileSync(path.join(process.env.DATA_DIR, 'usage.jsonl'), 'utf8').trim().split(/\r?\n/).length, 4);
+  assert.equal((await (await call('DELETE', '/me/usage')).json()).deleted, 4);
+  await call('PUT', '/me/usage', { enabled: true });
 });
 
 test('chat rejects unknown bots', async () => {

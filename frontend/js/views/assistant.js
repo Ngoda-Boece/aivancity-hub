@@ -8,6 +8,7 @@ import { navigate } from '../core/router.js';
 import { toast, toastError } from '../components/toast.js';
 import { openModal, confirmDialog } from '../components/modal.js';
 import * as f from '../core/format.js';
+import { track } from '../core/analytics.js';
 
 /**
  * Three assistants (Boece, Plume, Révisions), several conversations each,
@@ -198,6 +199,7 @@ export default function assistantView({ container, params, query }) {
     if (controller || !aiReady) return;
     conv.messages = conv.messages.filter(m => !m.error);
     if (text) conv.messages.push({ role: 'user', content: text });
+    track('assistant.send', { bot: bot.id, course: Boolean(conv.course) });
     const reply = { role: 'assistant', content: '', streaming: true };
     conv.messages.push(reply);
     render();

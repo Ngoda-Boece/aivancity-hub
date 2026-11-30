@@ -257,6 +257,17 @@ export default {
     yours: 'C’est ton propre lien de partage.', already: 'Tu as déjà ce carnet dans Réviser.',
     goneTitle: 'Lien introuvable', goneBody: 'Ce lien n’existe pas, a expiré ou a été retiré par son auteur.',
   },
+  usage: {
+    title: 'Mesure d’usage', lede: 'Pour savoir quels services servent vraiment et améliorer le Hub, on mesure comment il est utilisé.',
+    what: 'Mesuré : les écrans ouverts, les actions (ex. « session de révision terminée »), leur durée, le type d’appareil.',
+    never: 'Jamais : ton nom ou ton adresse (tu apparais sous un pseudonyme), ni le contenu de tes messages, notes, tâches ou recherches.',
+    keep: 'Conservé 180 jours, visible seulement par l’administrateur du Hub.',
+    toggle: 'Participer à la mesure d’usage', toggleHint: 'Tu peux arrêter quand tu veux.',
+    onToast: 'Merci ! La mesure d’usage est activée.', offToast: 'Mesure d’usage arrêtée : plus rien n’est envoyé.',
+    delete: 'Supprimer mes données d’usage', deleteBtn: 'Supprimer',
+    deleteConfirm: 'Toutes tes données d’usage seront effacées du serveur. Ton compte, tes révisions et tes conversations ne changent pas.',
+    deleted: ({ n }) => `${n} enregistrement${n > 1 ? 's' : ''} supprimé${n > 1 ? 's' : ''}.`, dashboard: 'Tableau de bord d’usage',
+  },
   feedback: {
     rateTitle: 'Donner mon avis', rateLede: 'Une note de 1 à 5 et, si tu veux, un mot sur ce qui te plaît ou te gêne. Ça nous aide à savoir quoi améliorer.',
     ratingLabel: 'Ta note sur 5', star: ({ n }) => `${n} sur 5`, pickStar: 'Choisis d’abord une note.',
@@ -389,13 +400,14 @@ export default {
     },
   },
   whatsnew: {
-    title: 'Quoi de neuf', lede: 'Depuis ta dernière visite :', ok: 'C’est noté', cta: 'Réviser', ctaHref: '#/revise',
+    title: 'Quoi de neuf', lede: 'Depuis ta dernière visite :', ok: 'C’est noté', cta: 'Voir le réglage', ctaHref: '#/settings#mesure',
     items: [
-      { icon: 'arrowUpRight', title: 'Partage façon Duolingo', body: 'Une image aux couleurs d’Aivancity Hub pour ta série ou ton score, à publier où tu veux.' },
-      { icon: 'timer', title: 'Temps de révision', body: 'Les minutes passées à réviser, aujourd’hui et cette semaine.' },
+      { icon: 'grid', title: 'Mesure d’usage', body: 'Pour améliorer le Hub, on mesure quels écrans et services sont utilisés, sous un pseudonyme et sans aucun contenu. Tu peux l’arrêter ou effacer tes données dans Paramètres.' },
+      { icon: 'arrowUpRight', title: 'Partage façon Duolingo', body: 'Une image aux couleurs d’Aivancity Hub pour ta série ou ton score.' },
       { icon: 'users', title: 'Partager mon carnet', body: 'Un lien pour qu’un camarade ajoute une copie de ton carnet à ses révisions.' },
     ],
   },
+
 
 
 

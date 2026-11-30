@@ -11,6 +11,8 @@ import { confirmDialog } from '../components/modal.js';
 import { paintInstallCard } from '../components/install.js';
 import { paintSetup, SCHOOL_SERVICES } from '../components/setup.js';
 import { paintFeedbackCards } from '../components/feedback.js';
+import { paintUsageCard } from '../components/usagecard.js';
+import { track } from '../core/analytics.js';
 import {
   isStandalone, isIos,
   pushSupported, currentSubscription, enablePush, disablePush,
@@ -170,6 +172,7 @@ export default function settingsView({ container, anchor }) {
       </section>
 
       <div data-feedback style="display:contents"></div>
+      <div data-usage style="display:contents"></div>
 
       <section class="card">
         <div class="card-head"><h2>${t('settings.data')}</h2></div>
@@ -303,6 +306,7 @@ export default function settingsView({ container, anchor }) {
   /* « Bien démarrer » : what the student connects himself, with one action per step. */
   paintSetup($('[data-setup]', container));
   paintFeedbackCards($('[data-feedback]', container));
+  paintUsageCard($('[data-usage]', container));
 
   /* Synchro from the PC: builds the exact command from the folder typed in (the Hub never reads the PC itself). */
   const pcForm = $('[data-pcsync]', container);
@@ -368,6 +372,7 @@ export default function settingsView({ container, anchor }) {
     setBusy(b, true);
     try {
       await enablePush(push.publicKey);
+      track('notif.enable');
       toast(t('settings.notifOn'), { type: 'ok' });
     } catch (err) {
       if (err.code === 'denied') toast(t('settings.notifDenied'), { type: 'error' });

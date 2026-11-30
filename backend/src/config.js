@@ -76,6 +76,8 @@ module.exports = {
   allowedEmails: list(env.ALLOWED_EMAILS),
   // Addresses allowed to run admin-only actions (Blackboard/Aimara sync).
   adminEmails: list(env.ADMIN_EMAILS),
+  // Key of the usage pseudonyms (defaults to the session secret).
+  analyticsSalt: env.ANALYTICS_SALT || '',
 
   // AI Gateway (Cloudflare Worker): preferred over a direct Mistral key when configured.
   // On Workers the gateway is reached through the GATEWAY service binding; under Node, through GATEWAY_URL.

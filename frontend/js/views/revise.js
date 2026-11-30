@@ -1,6 +1,7 @@
 import { html, mount, $, $$, on } from '../core/dom.js';
 import { drawShareCard, shareImage } from '../components/share.js';
 import { openDeckShare } from '../components/deckshare.js';
+import { track } from '../core/analytics.js';
 import { icon } from '../core/icons.js';
 import { t } from '../core/i18n.js';
 import { toast, toastError } from '../components/toast.js';
@@ -318,6 +319,7 @@ export default function reviseView({ container, query }) {
     const score = run.firstTry;
     const total = run.total;
     const minutes = Math.max(1, Math.round((run.ms || 0) / 60000));
+    track('revise.finish', { cards: total, score, min: minutes });
     const label = run.label;
     // Fresh figures (sends any queued answer first); offline, the last known ones.
     const s = await loadSummary().catch(() => summary);

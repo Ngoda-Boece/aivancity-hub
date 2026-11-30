@@ -22,6 +22,7 @@ function capabilities(req) {
     aipoints: Boolean(config.aipointsCsvUrl),
     schoolCalendar: Boolean(config.scheduleIcsUrl),
     scraping: config.enableScraping && config.adminEmails.includes(req.user.email.toLowerCase()),
+    admin: config.adminEmails.includes(req.user.email.toLowerCase()),
     push: push.publicState(req.user.email).enabled,
     imported: Boolean(academicsFor(req.user.email)),
   };

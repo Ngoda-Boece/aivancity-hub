@@ -1,12 +1,12 @@
 /* Aivancity Hub — service worker: offline shell, push notifications. */
-const VERSION = 'hub-v14';
+const VERSION = 'hub-v15';
 // '/index.html' is not listed: the host redirects it to '/', and a redirected
 // response cannot answer a navigation (the browser would show its error page offline).
 const SHELL = [
   '/', '/manifest.webmanifest',
   '/css/tokens.css', '/css/base.css', '/css/layout.css', '/css/components.css', '/css/views.css',
   // Every module, so that any screen opens offline.
-  '/js/components/bits.js', '/js/components/feedback.js', '/js/components/tracker.js', '/js/components/share.js', '/js/components/deckshare.js', '/js/components/setup.js', '/js/components/whatsnew.js', '/js/components/welcome.js', '/js/components/install.js', '/js/components/modal.js', '/js/components/palette.js', '/js/components/toast.js', '/js/core/api.js', '/js/core/revision.js', '/js/core/todos.js', '/js/core/connectivity.js', '/js/core/dom.js', '/js/core/format.js', '/js/core/i18n.js', '/js/core/icons.js', '/js/core/markdown.js', '/js/core/pwa.js', '/js/core/router.js', '/js/core/session.js', '/js/core/state.js', '/js/core/theme.js', '/js/i18n/en.js', '/js/i18n/fr.js', '/js/main.js', '/js/views/assistant.js', '/js/views/fiche.js', '/js/views/courses.js', '/js/views/doc.js', '/js/views/partage.js', '/js/views/revise.js', '/js/views/campus.js', '/js/views/career.js', '/js/views/home.js', '/js/views/life.js', '/js/views/login.js', '/js/views/schedule.js', '/js/views/settings.js', '/js/views/studies.js',
+  '/js/components/bits.js', '/js/components/feedback.js', '/js/components/tracker.js', '/js/components/share.js', '/js/components/deckshare.js', '/js/components/usagecard.js', '/js/core/analytics.js', '/js/components/setup.js', '/js/components/whatsnew.js', '/js/components/welcome.js', '/js/components/install.js', '/js/components/modal.js', '/js/components/palette.js', '/js/components/toast.js', '/js/core/api.js', '/js/core/revision.js', '/js/core/todos.js', '/js/core/connectivity.js', '/js/core/dom.js', '/js/core/format.js', '/js/core/i18n.js', '/js/core/icons.js', '/js/core/markdown.js', '/js/core/pwa.js', '/js/core/router.js', '/js/core/session.js', '/js/core/state.js', '/js/core/theme.js', '/js/i18n/en.js', '/js/i18n/fr.js', '/js/main.js', '/js/views/assistant.js', '/js/views/fiche.js', '/js/views/courses.js', '/js/views/doc.js', '/js/views/partage.js', '/js/views/admin.js', '/js/views/revise.js', '/js/views/campus.js', '/js/views/career.js', '/js/views/home.js', '/js/views/life.js', '/js/views/login.js', '/js/views/schedule.js', '/js/views/settings.js', '/js/views/studies.js',
   '/assets/favicon.svg', '/assets/icons/icon-192.png', '/assets/icons/badge-96.png',
 ];
 

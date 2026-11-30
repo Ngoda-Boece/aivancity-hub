@@ -20,6 +20,7 @@ const ROUTES = [
   { pattern: /^\/fiche\/([a-z0-9-]+)\/([A-Za-z0-9-]+)$/, view: 'fiche', params: ['deck', 'session'] },
   { pattern: /^\/doc\/([a-f0-9]{8,40})$/, view: 'doc', params: ['id'] },
   { pattern: /^\/partage\/([\w-]{20,32})$/, view: 'partage', params: ['token'] },
+  { pattern: /^\/admin$/, view: 'admin' },
   ...NAV.map(n => ({ pattern: new RegExp(`^${n.path === '/' ? '\\/' : n.path.replace(/\//g, '\\/')}$`), view: n.view })),
 ];
 

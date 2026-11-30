@@ -257,6 +257,17 @@ export default {
     yours: 'This is your own share link.', already: 'You already have this notebook in Review.',
     goneTitle: 'Link not found', goneBody: 'This link does not exist, has expired or was removed by its author.',
   },
+  usage: {
+    title: 'Usage measurement', lede: 'To know which services really help and improve the Hub, we measure how it is used.',
+    what: 'Measured: screens opened, actions (e.g. “study session finished”), their duration, the type of device.',
+    never: 'Never: your name or address (you appear under a pseudonym), nor the content of your messages, notes, tasks or searches.',
+    keep: 'Kept 180 days, visible only to the Hub administrator.',
+    toggle: 'Take part in usage measurement', toggleHint: 'You can stop at any time.',
+    onToast: 'Thanks! Usage measurement is on.', offToast: 'Usage measurement stopped: nothing is sent any more.',
+    delete: 'Delete my usage data', deleteBtn: 'Delete',
+    deleteConfirm: 'All your usage data will be erased from the server. Your account, revision and conversations do not change.',
+    deleted: ({ n }) => `${n} record${n > 1 ? 's' : ''} deleted.`, dashboard: 'Usage dashboard',
+  },
   feedback: {
     rateTitle: 'Rate the Hub', rateLede: 'A score from 1 to 5 and, if you like, a word on what you like or what bothers you. It helps us decide what to improve.',
     ratingLabel: 'Your score out of 5', star: ({ n }) => `${n} out of 5`, pickStar: 'Pick a score first.',
@@ -389,13 +400,14 @@ export default {
     },
   },
   whatsnew: {
-    title: 'What’s new', lede: 'Since your last visit:', ok: 'Got it', cta: 'Review', ctaHref: '#/revise',
+    title: 'What’s new', lede: 'Since your last visit:', ok: 'Got it', cta: 'See the setting', ctaHref: '#/settings#mesure',
     items: [
-      { icon: 'arrowUpRight', title: 'Duolingo-style sharing', body: 'An Aivancity Hub image of your streak or score, to post wherever you like.' },
-      { icon: 'timer', title: 'Study time', body: 'Minutes spent studying, today and this week.' },
+      { icon: 'grid', title: 'Usage measurement', body: 'To improve the Hub, we measure which screens and services are used, under a pseudonym and without any content. You can stop it or erase your data in Settings.' },
+      { icon: 'arrowUpRight', title: 'Duolingo-style sharing', body: 'An Aivancity Hub image of your streak or score.' },
       { icon: 'users', title: 'Share my notebook', body: 'A link so a classmate adds a copy of your notebook to their revision.' },
     ],
   },
+
 
 
 
