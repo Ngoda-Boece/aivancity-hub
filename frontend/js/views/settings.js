@@ -8,8 +8,9 @@ import { logout } from '../core/session.js';
 import { rerender } from '../core/router.js';
 import { toast, toastError } from '../components/toast.js';
 import { confirmDialog } from '../components/modal.js';
+import { paintInstallCard } from '../components/install.js';
 import {
-  isStandalone, isIos, canPromptInstall, onInstallChange, promptInstall,
+  isStandalone, isIos,
   pushSupported, currentSubscription, enablePush, disablePush,
 } from '../core/pwa.js';
 
@@ -30,13 +31,26 @@ export default function settingsView({ container }) {
 
     <div class="settings">
       <section class="card profile-card">
-        <span class="avatar avatar-lg">${initials(u.name)}</span>
+        <span class="avatar avatar-lg" data-profile-avatar>${initials(u.name)}</span>
         <div class="row-main">
-          <h2>${u.name}</h2>
-          <p class="muted">${u.email}</p>
+          <h2 data-profile-name>${u.name}</h2>
+          <p class="muted truncate profile-email" title="${u.email}">${u.email}</p>
           <span class="badge ${u.provider === 'microsoft' ? 'badge-ok' : 'badge-warn'}" style="margin-top:8px">${u.provider === 'microsoft' ? t('settings.providerMs') : t('settings.providerLocal')}</span>
         </div>
         <button class="btn" data-logout>${icon('logout')}${t('settings.logout')}</button>
+      </section>
+
+      <section class="card">
+        <form data-name novalidate>
+          <div class="field" style="margin-bottom:0">
+            <label for="display-name">${t('settings.nameLabel')}</label>
+            <div class="name-row">
+              <input class="input" id="display-name" name="name" value="${u.name}" minlength="2" maxlength="60" autocomplete="name" enterkeyhint="done" required>
+              <span class="save-state" data-name-state aria-live="polite"></span>
+            </div>
+            <span class="hint">${t('settings.nameHint')}</span>
+          </div>
+        </form>
       </section>
 
       ${u.provider === 'local' ? html`
@@ -211,18 +225,49 @@ export default function settingsView({ container }) {
     });
   }
 
-  /* Install (PWA) */
-  const paintInstall = () => {
-    const el = $('[data-install]', container);
-    if (!el) return;
-    if (isStandalone()) return mount(el, html`<div class="notice notice-ok">${icon('check')}<div>${t('settings.installed')}</div></div>`);
-    mount(el, html`<p class="muted" style="margin-bottom:12px">${t('settings.installLede')}</p>
-      ${canPromptInstall() ? html`<button class="btn btn-primary" data-install-btn>${icon('download')}${t('settings.installBtn')}</button>`
-        : html`<p class="faint" style="font-size:var(--fs-sm)">${isIos() ? t('settings.installIos') : t('settings.installOther')}</p>`}`);
+  /* Display name: saved automatically (pause in typing, leaving the field or Enter). */
+  const nameForm = $('[data-name]', container);
+  const nameInput = nameForm.elements.name;
+  const nameState = $('[data-name-state]', container);
+  let nameTimer = null;
+  let savedName = u.name;
+  const saveName = async () => {
+    clearTimeout(nameTimer);
+    const name = nameInput.value.replace(/\s+/g, ' ').trim();
+    if (name === savedName) return;
+    if (name.length < 2) return showFieldErrors(nameForm, { name: t('settings.nameHint') });
+    nameState.className = 'save-state is-saving';
+    nameState.textContent = '';
+    try {
+      const res = await api.put('/me/profile', { name });
+      savedName = res.user.name;
+      state.user.name = savedName;
+      showFieldErrors(nameForm, {});
+      // Same name everywhere at once: profile card, sidebar chip, greeting on next visit.
+      $('[data-profile-name]', container).textContent = savedName;
+      $('[data-profile-avatar]', container).textContent = initials(savedName);
+      const chip = document.querySelector('.user-chip');
+      if (chip) { chip.querySelector('.avatar').textContent = initials(savedName); chip.querySelector('.who strong').textContent = savedName; }
+      nameState.className = 'save-state is-saved';
+      mount(nameState, html`${icon('check')}<span>${t('settings.nameSaved')}</span>`);
+      navigator.vibrate?.(10);
+    } catch (err) {
+      nameState.className = 'save-state';
+      nameState.textContent = '';
+      showFieldErrors(nameForm, err.details || { name: err.message });
+    }
   };
-  paintInstall();
-  const offInstall = onInstallChange(paintInstall);
-  on(container, 'click', '[data-install-btn]', async () => { await promptInstall(); paintInstall(); });
+  nameInput.addEventListener('input', () => {
+    nameState.className = 'save-state';
+    nameState.textContent = '';
+    clearTimeout(nameTimer);
+    nameTimer = setTimeout(saveName, 900);
+  });
+  nameInput.addEventListener('blur', saveName);
+  nameForm.addEventListener('submit', e => { e.preventDefault(); saveName(); nameInput.blur(); });
+
+  /* Install (PWA): one-tap when the browser allows it, exact steps otherwise. */
+  const offInstall = paintInstallCard($('[data-install]', container));
 
   /* Push notifications */
   let push = null;
@@ -296,5 +341,5 @@ export default function settingsView({ container }) {
     } catch (err) { toastError(err); }
   });
 
-  return { destroy: () => { clearTimeout(pollTimer); offInstall(); } };
+  return { destroy: () => { clearTimeout(pollTimer); clearTimeout(nameTimer); offInstall(); } };
 }

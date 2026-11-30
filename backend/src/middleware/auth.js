@@ -2,7 +2,20 @@
 
 const { readSession } = require('../services/sessions');
 const accounts = require('../services/accounts');
+const { store } = require('../services/store');
 const { HttpError } = require('../lib/http');
+
+/**
+ * Display name chosen by the student (Paramètres), else the account's name,
+ * else the one signed into the session. Read on every request so a rename
+ * shows up without signing in again. Reads never create a user record.
+ */
+function currentName(user) {
+  const chosen = store.get(user.email)?.prefs?.displayName;
+  if (chosen) return chosen;
+  if (user.provider === 'local') return accounts.accounts.get(user.email)?.name || user.name;
+  return user.name;
+}
 
 /**
  * Attaches req.user / req.session when a valid session cookie is present.
@@ -13,7 +26,7 @@ function loadSession(req, _res, next) {
   const s = readSession(req);
   const stale = s && s.user.provider === 'local' && accounts.passwordVersion(s.user.email) !== s.passwordVersion;
   if (s && !stale) {
-    req.user = s.user;
+    req.user = { ...s.user, name: currentName(s.user) };
     req.session = s;
   }
   next();

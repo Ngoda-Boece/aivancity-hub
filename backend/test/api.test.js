@@ -191,6 +191,19 @@ test('security headers and SPA fallback', async () => {
   assert.equal((await call('GET', '/does-not-exist')).status, 404);
 });
 
+test('display name: validated, saved, and visible without signing in again', async () => {
+  assert.equal((await call('PUT', '/me/profile', { name: ' ' })).status, 400);
+  assert.equal((await call('PUT', '/me/profile', { name: '1234' })).status, 400);
+  const r = await call('PUT', '/me/profile', { name: '  Ngoda   Boece ' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).user.name, 'Ngoda Boece');
+  // Same session cookie: the new name comes back from the session and /me.
+  assert.equal((await (await call('GET', '/auth/session')).json()).user.name, 'Ngoda Boece');
+  assert.equal((await (await call('GET', '/me')).json()).user.name, 'Ngoda Boece');
+  // CSRF header still required.
+  assert.equal((await call('PUT', '/me/profile', { name: 'X Y' }, { 'Content-Type': 'application/json' })).status, 403);
+});
+
 test('logout clears the session', async () => {
   await call('POST', '/auth/logout');
   cookie = '';

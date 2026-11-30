@@ -341,3 +341,46 @@
   .btn-sm { height: 40px; }
   .icon-btn.btn-sm { width: 40px; }
 }
+/* ---------- Product experience, lot A (2026-11-30) ---------- */
+/* Install guide: numbered steps that match the student's phone and browser. */
+.install-device { margin: 4px 0 10px; }
+.install-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: none; }
+.install-steps li { display: flex; gap: 12px; align-items: flex-start; font-size: var(--fs-sm); line-height: 1.5; }
+.install-num {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: var(--bg); font-size: var(--fs-xs); font-weight: var(--fw-semibold);
+}
+.install-steps li:last-child:nth-child(4) { color: var(--muted); }
+.install-sheet .muted { margin-bottom: 12px; }
+.more-install { font: inherit; color: inherit; cursor: pointer; text-align: left; grid-column: 1 / -1; border-style: dashed; }
+.install-banner { margin-bottom: 16px; animation: px-in var(--dur-slow) var(--ease) both; }
+.install-banner.is-leaving { opacity: 0; transform: translateY(-6px); transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
+@keyframes px-in { from { opacity: 0; transform: translateY(-6px); } }
+
+/* Profile: long school addresses end with an ellipsis instead of breaking mid-word. */
+.profile-card .row-main p.profile-email { overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* Display name autosave state. */
+.name-row { display: flex; align-items: center; gap: 12px; }
+.name-row .input { flex: 1 1 auto; min-width: 0; }
+.save-state { flex: none; display: inline-flex; align-items: center; gap: 6px; min-width: 24px; font-size: var(--fs-xs); color: var(--ok-ink, var(--ok)); }
+.save-state svg { width: 16px; height: 16px; }
+.save-state.is-saving::before {
+  content: ''; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--line); border-top-color: var(--accent); animation: px-spin 700ms linear infinite;
+}
+.save-state.is-saved { animation: px-pop var(--dur-slow) var(--ease) both; }
+@keyframes px-spin { to { transform: rotate(360deg); } }
+@keyframes px-pop { from { opacity: 0; transform: scale(.85); } }
+@media (max-width: 480px) { .save-state.is-saved span { display: none; } }
+
+/* Attendance: previous years tucked away so they never contradict this year. */
+.att-history { margin-top: 6px; font-size: var(--fs-xs); }
+.att-history summary { cursor: pointer; color: var(--muted); width: fit-content; }
+.att-history summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.att-history p { margin-top: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .install-banner, .save-state.is-saved, .save-state.is-saving::before { animation: none; }
+  .install-banner.is-leaving { transition: none; }
+}

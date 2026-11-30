@@ -74,7 +74,7 @@ export default {
   studies: {
     eyebrow: 'Academic tracking', lede: 'Grades, average, attendance, and tools to study better.',
     average: 'Weighted average', averageHint: ({ n }) => `Across ${n} numeric grade${s(n)}`,
-    attendance: 'Attendance', attendanceHint: ({ present, absent }) => `${present} present · ${absent} absence${absent === 1 ? '' : 's'}`,
+    attendance: 'Attendance', attendanceHint: ({ present, absent }) => `This year: ${present} present · ${absent} absence${absent === 1 ? '' : 's'}`, attendanceHistory: 'Previous years',
     noAttendance: 'Not available for this source.',
     attendanceYear: ({ hours }) => `No absence this year${hours ? ` · ${hours} h last year` : ''}`,
     importedOn: ({ date }) => `Data imported on ${date} (intranet + Blackboard)`,
@@ -156,6 +156,7 @@ export default {
     redeemBody: ({ name, reward, pts }) => `Hello,\n\nI’d like to redeem ${pts} AI Points for: ${reward}.\n\nThanks,\n${name}`,
   },
   settings: {
+    nameLabel: 'Display name', nameHint: 'Used on the home page and by the assistants. Saved automatically.', nameSaved: 'Name saved',
     eyebrow: 'Account', logout: 'Sign out',
     providerMs: 'Verified Microsoft account', providerLocal: 'Hub account (email + password)',
     password: 'Password', passwordLede: 'Changing your password signs out your other devices.',
@@ -197,5 +198,21 @@ export default {
     data: 'Data in this browser', clear: 'Clear my local data', clearHint: 'Conversations, tasks, simulator and saved offers.',
     clearBtn: 'Clear', clearConfirm: 'All your data stored in this browser will be deleted. Continue?', cleared: 'Local data cleared.',
     privacy: 'Your conversations, tasks and drafts stay in this browser. The server only keeps your calendar link and booking history.',
+  },
+  install: {
+    title: 'Install the Hub', menu: 'Install the app', done: 'Done',
+    lede: 'Once installed, the Hub opens from your home screen like a real app, full screen, with notifications.',
+    forDevice: 'On {device}', thisBrowser: 'this browser',
+    bannerTitle: 'The Hub in your pocket', bannerBody: ' Add it to your home screen: one-tap access and notifications.', bannerCta: 'Install',
+    steps: {
+      androidBrave: ['Tap Brave’s ⋮ menu (bottom right, or top right depending on your setting).', 'Choose “Install app” or “Add to Home screen”.', 'Confirm with “Install”: the Hub icon appears on your home screen.', 'Option missing? Reload the page once and try again.'],
+      androidChrome: ['Tap the ⋮ menu at the top right.', 'Choose “Install app”.', 'Confirm with “Install”.'],
+      androidSamsung: ['Tap the ≡ menu at the bottom right.', 'Choose “Add page to”, then “Home screen”.', 'Confirm with “Add”.'],
+      androidFirefox: ['Tap the ⋮ menu.', 'Choose “Install” (or “Add to Home screen”).', 'Confirm with “Add”.'],
+      ios: ['Tap the Share button (square with an up arrow).', 'Scroll and choose “Add to Home Screen”.', 'Tap “Add” at the top right.', 'Works in Safari, and in Brave or Chrome since iOS 16.4.'],
+      desktopChromium: ['Click the install icon at the right of the address bar.', 'Or open the browser menu and choose “Install Aivancity Hub”.'],
+      macSafari: ['File menu → “Add to Dock”.', 'The Hub then opens in its own window.'],
+      desktopFirefox: ['Firefox on desktop cannot install web apps.', 'Open the Hub in Chrome, Edge or Brave to install it.'],
+    },
   },
 };

@@ -198,7 +198,7 @@ export default function studiesView({ container }) {
         <div class="stat-value" style="margin-top:12px">${att.rate}%</div>
         <div class="progress" style="margin:10px 0 8px"><span style="width:${att.rate}%;background:${att.rate >= 90 ? 'var(--ok)' : att.rate >= 80 ? 'var(--warn)' : 'var(--danger)'}"></span></div>
         <div class="stat-label">${t('studies.attendanceHint', { present: att.present, absent: att.absent })}</div>
-        ${att.note ? html`<div class="stat-label faint" style="margin-top:4px">${att.note}</div>` : ''}`
+        ${att.note ? html`<details class="att-history"><summary>${t('studies.attendanceHistory')}</summary><p class="stat-label faint">${att.note}</p></details>` : ''}`
         : html`<span class="eyebrow">${t('studies.attendance')}</span><p class="muted" style="margin-top:12px">${t('studies.noAttendance')}</p>`);
 
       const deadlines = (a.deadlines || []).filter(d => !d.due || new Date(d.due) > Date.now());

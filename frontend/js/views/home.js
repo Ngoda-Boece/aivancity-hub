@@ -1,4 +1,5 @@
 import { html, mount, $, on } from '../core/dom.js';
+import { mountInstallBanner } from '../components/install.js';
 import { icon } from '../core/icons.js';
 import { t, pick } from '../core/i18n.js';
 import { state, storage, userKey } from '../core/state.js';
@@ -197,6 +198,7 @@ export default function homeView({ container }) {
     }
   };
   loadDashboard();
+  mountInstallBanner(container);
 
   /* ---- AI points ---- */
   (async () => {

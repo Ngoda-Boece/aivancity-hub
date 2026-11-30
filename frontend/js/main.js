@@ -1,4 +1,6 @@
 import { html, mount, $, $$, initials } from './core/dom.js';
+import { openInstallGuide } from './components/install.js';
+import { isStandalone } from './core/pwa.js';
 import { icon } from './core/icons.js';
 import { t, getLang, setLang } from './core/i18n.js';
 import { state, listen } from './core/state.js';
@@ -97,7 +99,9 @@ export function switchLang(lang) {
 function openMoreSheet() {
   openModal({
     title: t('nav.more'),
-    body: html`<div class="more-grid">${NAV.map(n => html`<a class="more-item" href="#${n.path}" data-close>${icon(n.icon)}<span>${t(n.label)}</span></a>`)}</div>`,
+    body: html`<div class="more-grid">${NAV.map(n => html`<a class="more-item" href="#${n.path}" data-close>${icon(n.icon)}<span>${t(n.label)}</span></a>`)}
+      ${isStandalone() ? '' : html`<button class="more-item more-install" type="button" data-install-guide data-close>${icon('download')}<span>${t('install.menu')}</span></button>`}</div>`,
+    onMount: dialog => dialog.querySelector('[data-install-guide]')?.addEventListener('click', () => setTimeout(openInstallGuide, 0)),
   });
 }
 

@@ -73,7 +73,7 @@ export default {
   studies: {
     eyebrow: 'Suivi académique', lede: 'Notes, moyenne, assiduité, et des outils pour mieux réviser.',
     average: 'Moyenne pondérée', averageHint: ({ n }) => `Sur ${n} note${s(n)} chiffrée${s(n)}`,
-    attendance: 'Assiduité', attendanceHint: ({ present, absent }) => `${present} présences · ${absent} absence${s(absent)}`,
+    attendance: 'Assiduité', attendanceHint: ({ present, absent }) => `Cette année : ${present} présences · ${absent} absence${s(absent)}`, attendanceHistory: 'Années précédentes',
     noAttendance: 'Non disponible pour cette source.',
     attendanceYear: ({ hours, prev }) => `Aucune absence cette année${prev ? ` · ${prev}` : ''}${hours ? ` · ${hours} h l’an dernier` : ''}`,
     importedOn: ({ date }) => `Données importées le ${date} (intranet + Blackboard)`,
@@ -155,6 +155,7 @@ export default {
     redeemBody: ({ name, reward, pts }) => `Bonjour,\n\nJe souhaite échanger ${pts} AI Points contre : ${reward}.\n\nMerci,\n${name}`,
   },
   settings: {
+    nameLabel: 'Nom affiché', nameHint: 'Utilisé pour l’accueil et par les assistants. Enregistré automatiquement.', nameSaved: 'Nom enregistré',
     eyebrow: 'Compte', logout: 'Se déconnecter',
     providerMs: 'Compte Microsoft vérifié', providerLocal: 'Compte Hub (e-mail + mot de passe)',
     password: 'Mot de passe', passwordLede: 'Changer de mot de passe déconnecte vos autres appareils.',
@@ -196,5 +197,21 @@ export default {
     data: 'Données de ce navigateur', clear: 'Effacer mes données locales', clearHint: 'Conversations, tâches, simulateur et offres sauvegardées.',
     clearBtn: 'Effacer', clearConfirm: 'Toutes vos données stockées dans ce navigateur seront supprimées. Continuer ?', cleared: 'Données locales effacées.',
     privacy: 'Vos conversations, tâches et brouillons restent dans ce navigateur. Le serveur ne conserve que votre lien d’agenda et l’historique de vos réservations.',
+  },
+  install: {
+    title: 'Installer le Hub', menu: 'Installer l’app', done: 'C’est fait',
+    lede: 'Une fois installé, le Hub s’ouvre depuis l’écran d’accueil comme une vraie app, plein écran, avec les notifications.',
+    forDevice: 'Sur {device}', thisBrowser: 'ce navigateur',
+    bannerTitle: 'Le Hub dans votre poche', bannerBody: ' Installez-le sur l’écran d’accueil : ouverture en un geste et notifications.', bannerCta: 'Installer',
+    steps: {
+      androidBrave: ['Touchez le menu ⋮ de Brave (en bas à droite, ou en haut à droite selon votre réglage).', 'Choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».', 'Confirmez avec « Installer » : l’icône Hub apparaît sur l’écran d’accueil.', 'Option absente ? Rechargez la page une fois, puis recommencez.'],
+      androidChrome: ['Touchez le menu ⋮ en haut à droite.', 'Choisissez « Installer l’application ».', 'Confirmez avec « Installer ».'],
+      androidSamsung: ['Touchez le menu ≡ en bas à droite.', 'Choisissez « Ajouter la page à », puis « Écran d’accueil ».', 'Confirmez avec « Ajouter ».'],
+      androidFirefox: ['Touchez le menu ⋮.', 'Choisissez « Installer » (ou « Ajouter à l’écran d’accueil »).', 'Confirmez avec « Ajouter ».'],
+      ios: ['Touchez le bouton Partager (carré avec une flèche vers le haut).', 'Faites défiler et choisissez « Sur l’écran d’accueil ».', 'Touchez « Ajouter » en haut à droite.', 'Fonctionne dans Safari, et dans Brave ou Chrome depuis iOS 16.4.'],
+      desktopChromium: ['Cliquez sur l’icône d’installation à droite de la barre d’adresse.', 'Ou ouvrez le menu du navigateur et choisissez « Installer Aivancity Hub ».'],
+      macSafari: ['Menu Fichier → « Ajouter au Dock ».', 'Le Hub s’ouvre ensuite dans sa propre fenêtre.'],
+      desktopFirefox: ['Firefox sur ordinateur ne sait pas installer d’application web.', 'Ouvrez le Hub dans Chrome, Edge ou Brave pour l’installer.'],
+    },
   },
 };
