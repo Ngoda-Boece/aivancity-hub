@@ -1,6 +1,7 @@
 'use strict';
 
 const { HttpError } = require('./http');
+const { isWorker } = require('./runtime');
 
 /**
  * Fixed-window in-memory rate limiter. Keyed by authenticated user when
@@ -8,16 +9,16 @@ const { HttpError } = require('./http');
  */
 function rateLimit({ windowMs, max, name = 'default' }) {
   const hits = new Map();
-
-  const sweep = setInterval(() => {
-    const now = Date.now();
-    for (const [key, entry] of hits) if (entry.reset <= now) hits.delete(key);
-  }, windowMs);
-  sweep.unref();
+  let nextSweep = 0;
 
   return (req, res, next) => {
-    const key = `${name}:${req.user?.email || req.ip}`;
+    const key = `${name}:${req.user?.email || clientIp(req)}`;
     const now = Date.now();
+    // Lazy sweep (no timer: Workers forbid timers outside a request).
+    if (now >= nextSweep) {
+      for (const [k, entry] of hits) if (entry.reset <= now) hits.delete(k);
+      nextSweep = now + windowMs;
+    }
     let entry = hits.get(key);
     if (!entry || entry.reset <= now) {
       entry = { count: 0, reset: now + windowMs };
@@ -34,4 +35,10 @@ function rateLimit({ windowMs, max, name = 'default' }) {
   };
 }
 
-module.exports = { rateLimit };
+/** Client IP: Cloudflare's header when behind Cloudflare, else Express's view. */
+function clientIp(req) {
+  // Only trusted on Workers, where Cloudflare sets it; under Node anyone could send it.
+  return (isWorker && req.get?.('cf-connecting-ip')) || req.ip || 'unknown';
+}
+
+module.exports = { rateLimit, clientIp };

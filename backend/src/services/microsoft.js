@@ -47,11 +47,38 @@ async function tokenRequest(body) {
     console.warn('[microsoft] token error:', json.error, json.error_description?.split('\n')[0]);
     throw new HttpError(401, 'ms_token', 'Connexion Microsoft refusée ou expirée.');
   }
-  return {
+  const session = {
     accessToken: json.access_token,
     refreshToken: json.refresh_token,
     expiresAt: Date.now() + (json.expires_in - 60) * 1000,
   };
+  if (json.id_token) session.identity = checkIdToken(json.id_token);
+  return session;
+}
+
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Checks the id_token received directly from the token endpoint (TLS + client
+ * secret, so OIDC allows skipping the signature check): it must be issued for
+ * this app, by the school's tenant. Without this, with the default
+ * 'organizations' tenant, any Entra tenant could sign in and claim a school
+ * address through its own `mail` attribute (nOAuth).
+ */
+function checkIdToken(idToken) {
+  let claims;
+  try {
+    claims = JSON.parse(Buffer.from(String(idToken).split('.')[1], 'base64url').toString('utf8'));
+  } catch {
+    throw new HttpError(401, 'ms_token', 'Réponse Microsoft invalide.');
+  }
+  const tid = String(claims.tid || '');
+  const fail = why => { console.warn('[microsoft] id_token refusé :', why); throw new HttpError(403, 'ms_tenant', 'Ce compte Microsoft n’appartient pas à l’école.'); };
+  if (claims.aud !== ms.clientId) fail('aud');
+  if (!GUID.test(tid) || claims.iss !== `https://login.microsoftonline.com/${tid}/v2.0`) fail('iss');
+  if (GUID.test(ms.tenantId) && tid.toLowerCase() !== ms.tenantId.toLowerCase()) fail('tid');
+  if (claims.exp && claims.exp * 1000 < Date.now() - 5 * 60 * 1000) fail('exp');
+  return { tid, oid: claims.oid, upn: String(claims.preferred_username || '').toLowerCase() };
 }
 
 const exchangeCode = (code, verifier) =>
@@ -62,7 +89,8 @@ async function accessToken(state) {
   if (!state?.ms) throw new HttpError(401, 'ms_reconnect', 'Reconnectez-vous avec Microsoft.');
   if (Date.now() < state.ms.expiresAt) return state.ms.accessToken;
   if (!state.ms.refreshToken) throw new HttpError(401, 'ms_reconnect', 'Reconnectez-vous avec Microsoft.');
-  state.ms = await tokenRequest({ grant_type: 'refresh_token', refresh_token: state.ms.refreshToken });
+  const identity = state.ms.identity;
+  state.ms = { identity, ...await tokenRequest({ grant_type: 'refresh_token', refresh_token: state.ms.refreshToken }) };
   return state.ms.accessToken;
 }
 
@@ -81,9 +109,15 @@ async function graph(state, path, options = {}) {
   return json;
 }
 
+/**
+ * Identity = userPrincipalName of the school tenant, never the editable mail
+ * attribute. Refused when the token was not checked against the tenant.
+ */
 async function getProfile(state) {
-  const me = await graph(state, '/me?$select=displayName,mail,userPrincipalName');
-  return { name: me.displayName, email: (me.mail || me.userPrincipalName || '').toLowerCase() };
+  if (!state?.ms?.identity) throw new HttpError(403, 'ms_tenant', 'Ce compte Microsoft n’appartient pas à l’école.');
+  const me = await graph(state, '/me?$select=displayName,userPrincipalName');
+  const upn = String(me.userPrincipalName || state.ms.identity.upn || '').toLowerCase();
+  return { name: me.displayName, email: upn };
 }
 
 async function getCalendar(state, from, to) {
@@ -121,4 +155,4 @@ async function sendMail(state, { to, subject, html, replyTo }) {
   });
 }
 
-module.exports = { createAuthRequest, exchangeCode, getProfile, getCalendar, sendMail };
+module.exports = { checkIdToken, createAuthRequest, exchangeCode, getProfile, getCalendar, sendMail };

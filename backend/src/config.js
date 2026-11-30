@@ -3,7 +3,11 @@
 const path = require('path');
 const crypto = require('crypto');
 
-require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+const { isWorker } = require('./lib/runtime');
+
+// Under Node the .env file is read; on Cloudflare Workers, vars and secrets are already in process.env.
+const ROOT = isWorker ? '/' : path.join(__dirname, '..');
+if (!isWorker) require('dotenv').config({ path: path.join(ROOT, '.env') });
 
 const env = process.env;
 const isProd = env.NODE_ENV === 'production';
@@ -35,6 +39,12 @@ const microsoft = {
   redirectUri: env.MS_REDIRECT_URI || '',
 };
 microsoft.enabled = Boolean(microsoft.clientId && microsoft.clientSecret && microsoft.redirectUri);
+// In production the school's tenant must be pinned by its GUID ('organizations'
+// would accept any Entra tenant): otherwise Microsoft sign-in stays off.
+if (microsoft.enabled && isProd && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(microsoft.tenantId)) {
+  console.warn('[config] MS_TENANT_ID doit être le GUID du tenant de l’école en production : connexion Microsoft désactivée.');
+  microsoft.enabled = false;
+}
 
 const smtp = {
   host: env.SMTP_HOST || '',
@@ -59,7 +69,27 @@ module.exports = {
   allowLocalLogin: env.ALLOW_LOCAL_LOGIN !== 'false',
   // Receives a notice (never the password) when an account is created or its password changes.
   accountNotifyEmail: env.ACCOUNT_NOTIFY_EMAIL || '',
-  dataDir: env.DATA_DIR || path.join(__dirname, '..', 'data'),
+  dataDir: env.DATA_DIR || path.join(ROOT, 'data'),
+  // Closed beta: creating an account needs one of these invitation codes,
+  // unless the address is listed in ALLOWED_EMAILS. Empty = open sign-up (local dev).
+  inviteCodes: (env.INVITE_CODES || '').split(',').map(s => s.trim()).filter(Boolean),
+  allowedEmails: list(env.ALLOWED_EMAILS),
+  // Addresses allowed to run admin-only actions (Blackboard/Aimara sync).
+  adminEmails: list(env.ADMIN_EMAILS),
+
+  // AI Gateway (Cloudflare Worker): preferred over a direct Mistral key when configured.
+  // On Workers the gateway is reached through the GATEWAY service binding; under Node, through GATEWAY_URL.
+  gateway: {
+    url: env.GATEWAY_URL || '',
+    appKey: env.GATEWAY_APP_KEY || '',
+  },
+
+  // Web Push (VAPID keys). Generate once with: npm run vapid
+  vapid: {
+    publicKey: env.VAPID_PUBLIC_KEY || '',
+    privateKey: env.VAPID_PRIVATE_KEY || '',
+    subject: env.VAPID_SUBJECT || 'https://github.com/Ngoda-Boece/aivancity-hub',
+  },
 
   mistral: {
     apiKey: env.MISTRAL_API_KEY || '',

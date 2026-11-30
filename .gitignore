@@ -5,3 +5,9 @@ backend/data/
 *.lnk
 .DS_Store
 Thumbs.db
+
+# Cloudflare Workers
+.dev.vars
+.wrangler/
+backend/.wrangler/
+backend/.dev.vars

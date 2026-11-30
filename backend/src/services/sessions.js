@@ -2,7 +2,9 @@
 
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const path = require('path');
 const config = require('../config');
+const { JsonStore } = require('./store');
 
 const COOKIE = 'ah_session';
 const TTL_MS = config.sessionTtlHours * 3600 * 1000;
@@ -14,11 +16,21 @@ const TTL_MS = config.sessionTtlHours * 3600 * 1000;
  * with the session. Losing it on restart only degrades to "reconnect".
  */
 const volatile = new Map();
+let nextSweep = 0;
 
-setInterval(() => {
+/**
+ * Sessions ended by "Se déconnecter": their id is kept until the token would
+ * have expired anyway, so a copied cookie stops working at logout (F-005).
+ */
+const revoked = new JsonStore(path.join(config.dataDir, 'revoked.json'), 'revoked');
+
+function sweep() {
   const now = Date.now();
+  if (now < nextSweep) return;
+  nextSweep = now + 10 * 60 * 1000;
   for (const [sid, s] of volatile) if (s.expires <= now) volatile.delete(sid);
-}, 10 * 60 * 1000).unref();
+  for (const [sid, r] of Object.entries(revoked.data.users)) if (r.exp <= now) revoked.set(sid, null);
+}
 
 function createSession(res, user, extra = {}) {
   const sid = crypto.randomUUID();
@@ -40,11 +52,13 @@ function createSession(res, user, extra = {}) {
 }
 
 function readSession(req) {
+  sweep();
   const token = req.cookies?.[COOKIE];
   if (!token) return null;
   try {
     const payload = jwt.verify(token, config.jwtSecret);
     if (payload.typ !== 'session' || !payload.email) return null;
+    if (payload.sid && revoked.get(payload.sid)) return null;
     return {
       sid: payload.sid,
       passwordVersion: payload.pv ?? null,
@@ -67,7 +81,10 @@ function sessionState(sid) {
 
 function destroySession(req, res) {
   const s = readSession(req);
-  if (s) volatile.delete(s.sid);
+  if (s) {
+    volatile.delete(s.sid);
+    revoked.set(s.sid, { exp: Date.now() + TTL_MS });
+  }
   res.clearCookie(COOKIE, { path: '/' });
 }
 

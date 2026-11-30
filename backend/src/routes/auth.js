@@ -11,7 +11,7 @@ const { notifyAdmin } = require('../services/mail');
 const { requireAuth } = require('../middleware/auth');
 const { Validator, isSchoolEmail } = require('../lib/validate');
 const { nameFromEmail, cleanText } = require('../lib/text');
-const { rateLimit } = require('../lib/rateLimit');
+const { rateLimit, clientIp } = require('../lib/rateLimit');
 
 const router = express.Router();
 const OAUTH_COOKIE = 'ah_oauth';
@@ -30,6 +30,7 @@ router.get('/auth/config', (_req, res) => {
   res.json({
     microsoft: config.microsoft.enabled,
     localLogin: config.allowLocalLogin,
+    signup: accounts.signupPolicy(),
     domains: config.allowedEmailDomains,
   });
 });
@@ -60,17 +61,22 @@ router.post('/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 20, name: 
     .check(passwordOk(password), 'password', passwordRule)
     .done();
 
-  const result = await accounts.signIn(email, password, name || nameFromEmail(email));
+  const invite = typeof req.body?.invite === 'string' ? req.body.invite.slice(0, 100) : '';
+  const result = await accounts.signIn(email, password, name || nameFromEmail(email), invite);
   if (result.status === 'locked') {
     res.setHeader('Retry-After', Math.ceil(result.retryAfterMs / 1000));
     throw new HttpError(429, 'account_locked', 'Trop d’essais : compte bloqué 15 minutes.');
   }
+  if (result.status === 'invite_required') {
+    throw new HttpError(403, 'invite_required', 'Bêta fermée : saisissez votre code d’invitation pour créer le compte.', { invite: invite ? 'Code d’invitation invalide.' : 'Code d’invitation requis pour un nouveau compte.' });
+  }
+  if (result.status === 'signup_closed') throw new HttpError(403, 'signup_closed', 'Les inscriptions sont fermées pour le moment.');
   if (result.status === 'wrong') throw new HttpError(401, 'bad_credentials', 'E-mail ou mot de passe incorrect.', { password: 'E-mail ou mot de passe incorrect.' });
 
   if (result.status === 'created') {
     notifyAdmin({
       subject: `Nouveau compte : ${email}`,
-      lines: [`Adresse : ${email}`, `Nom : ${result.account.name}`, `Créé le : ${result.account.createdAt}`, `IP : ${req.ip}`],
+      lines: [`Adresse : ${email}`, `Nom : ${result.account.name}`, `Créé le : ${result.account.createdAt}`, `IP : ${clientIp(req)}`],
     }).catch(err => console.error('[accounts] Notification failed:', err.message));
   }
   const user = localUser(email, result.account);
@@ -93,7 +99,7 @@ router.post('/auth/password', requireAuth, rateLimit({ windowMs: 15 * 60 * 1000,
 
   notifyAdmin({
     subject: `Mot de passe modifié : ${req.user.email}`,
-    lines: [`Adresse : ${req.user.email}`, `Modifié le : ${result.account.passwordChangedAt}`, `IP : ${req.ip}`],
+    lines: [`Adresse : ${req.user.email}`, `Modifié le : ${result.account.passwordChangedAt}`, `IP : ${clientIp(req)}`],
   }).catch(err => console.error('[accounts] Notification failed:', err.message));
   // Every session signed with the old password version is now refused; this one gets a fresh cookie.
   createSession(res, localUser(req.user.email, result.account));

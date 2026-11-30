@@ -60,6 +60,8 @@ router.post('/chat', rateLimit({ windowMs: 60 * 1000, max: 15, name: 'chat' }), 
       await streamChat({
         messages: [{ role: 'system', content: systemPromptFor(bot, { firstName: req.user.name.split(' ')[0], lang }) }, ...history],
         temperature: bot.temperature,
+        user: req.user.email,
+        task: /revision|study|exam/i.test(bot.id) ? 'study' : 'assistant',
         signal: controller.signal,
         onDelta: text => { start(); send('delta', { text }); },
       });

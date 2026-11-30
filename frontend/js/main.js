@@ -9,6 +9,9 @@ import { NAV, startRouter, navigate, rerender } from './core/router.js';
 import { openPalette, installPaletteShortcut } from './components/palette.js';
 import { openModal } from './components/modal.js';
 import { toast } from './components/toast.js';
+import { registerServiceWorker } from './core/pwa.js';
+
+registerServiceWorker();
 
 const app = document.getElementById('app');
 let shell = null;

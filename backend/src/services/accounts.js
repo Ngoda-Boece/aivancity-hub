@@ -5,6 +5,7 @@ const path = require('path');
 const { promisify } = require('util');
 const config = require('../config');
 const { JsonStore } = require('./store');
+const { isWorker } = require('../lib/runtime');
 
 const scrypt = promisify(crypto.scrypt);
 const KEYLEN = 64;
@@ -19,8 +20,8 @@ const LOCK_MS = 15 * 60 * 1000;
  * stored, in a file separate from user data. The plain password is never
  * stored, logged or sent anywhere.
  */
-const accounts = new JsonStore(path.join(config.dataDir, 'accounts.json'));
-process.on('exit', () => accounts.flush());
+const accounts = new JsonStore(path.join(config.dataDir, 'accounts.json'), 'accounts');
+if (!isWorker) process.on('exit', () => accounts.flush());
 
 /** Failed sign-ins per address, in memory: 5 failures lock the address for 15 min. */
 const failures = new Map();
@@ -58,20 +59,51 @@ function recordFailure(email) {
   failures.set(email, f);
 }
 
+function sameText(a, b) {
+  const x = Buffer.from(String(a));
+  const y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
 /**
- * Signs in, creating the account on first use.
- * Returns { status: 'created' | 'ok' | 'wrong' | 'locked', account?, retryAfterMs? }.
+ * Who may create an account (F-001). Without this, the first person to type a
+ * student's address would own that account.
+ *  - address listed in ALLOWED_EMAILS → yes;
+ *  - INVITE_CODES set → only with a valid code;
+ *  - neither set → open in development, closed in production.
  */
-async function signIn(email, password, name) {
+function signupPolicy() {
+  if (config.inviteCodes.length) return 'invite';
+  if (config.allowedEmails.length || config.isProd) return 'closed';
+  return 'open';
+}
+
+function mayCreate(key, invite) {
+  if (config.allowedEmails.includes(key)) return true;
+  const policy = signupPolicy();
+  if (policy === 'open') return true;
+  if (policy === 'invite') return typeof invite === 'string' && config.inviteCodes.some(c => sameText(c, invite.trim()));
+  return false;
+}
+
+/**
+ * Signs in, creating the account on first use when sign-up is allowed.
+ * Returns { status: 'created' | 'ok' | 'wrong' | 'locked' | 'invite_required' | 'signup_closed', account?, retryAfterMs? }.
+ */
+async function signIn(email, password, name, invite) {
   const key = email.toLowerCase();
   const wait = lockedFor(key);
   if (wait) return { status: 'locked', retryAfterMs: wait };
 
   const existing = find(key);
   if (!existing) {
+    if (!mayCreate(key, invite)) {
+      recordFailure(key);
+      return { status: signupPolicy() === 'invite' ? 'invite_required' : 'signup_closed' };
+    }
     const now = new Date().toISOString();
     const hash = await hashPassword(password);
-    if (find(key)) return signIn(email, password, name); // created concurrently
+    if (find(key)) return signIn(email, password, name, invite); // created concurrently
     const account = { name, hash, createdAt: now, passwordChangedAt: now, version: 1 };
     accounts.data.users[key] = account;
     accounts.flush();
@@ -120,4 +152,4 @@ function remove(email) {
   return true;
 }
 
-module.exports = { signIn, changePassword, passwordVersion, list, remove, accounts };
+module.exports = { signupPolicy, signIn, changePassword, passwordVersion, list, remove, accounts };

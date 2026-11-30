@@ -10,6 +10,8 @@ const { asyncRoute, HttpError } = require('../lib/http');
 const { demoAcademics, demoEvents, DEMO_ANNOUNCEMENTS } = require('../data/demo');
 const { ROOMS, CONTACTS, LINKS, CAMPUS, AIPOINTS } = require('../data/campus');
 const { publicBots } = require('../data/bots');
+const { academicsFor } = require('../services/academics');
+const { isWorker } = require('../lib/runtime');
 
 const router = express.Router();
 const DAY = 86400000;
@@ -19,6 +21,7 @@ const DAY = 86400000;
  * DATA_DIR to replace the demo ones (see README for the format).
  */
 function readContent(file) {
+  if (isWorker) return null; // no data directory on Workers
   try {
     return JSON.parse(fs.readFileSync(path.join(config.dataDir, file), 'utf8'));
   } catch {
@@ -45,9 +48,16 @@ router.get('/dashboard', (req, res) => {
   const hasScraped = Boolean(scraped && (scraped.courses?.length || scraped.grades?.length));
   const now = Date.now();
 
-  const academics = hasScraped
-    ? { demo: false, source: 'blackboard', courses: scraped.courses || [], grades: scraped.grades || [], deadlines: scraped.deadlines || [], attendance: null }
-    : { ...demoAcademics(), source: 'demo' };
+  const imported = academicsFor(req.user.email);
+  let academics;
+  if (hasScraped) {
+    academics = { demo: false, source: 'blackboard', courses: scraped.courses || [], grades: scraped.grades || [], deadlines: scraped.deadlines || [], attendance: null };
+  } else if (imported) {
+    const { icsSnapshot, ...rest } = imported;
+    academics = { demo: false, source: 'import', courses: [], grades: [], deadlines: [], attendance: null, documents: [], ...rest };
+  } else {
+    academics = { ...demoAcademics(), source: 'demo' };
+  }
 
   const customEvents = readContent('events.json');
   const events = (Array.isArray(customEvents) ? customEvents : demoEvents())
@@ -59,7 +69,8 @@ router.get('/dashboard', (req, res) => {
     academics,
     events,
     eventsDemo: !Array.isArray(customEvents),
-    announcements: Array.isArray(customAnn) ? customAnn : DEMO_ANNOUNCEMENTS,
+    // The demo welcome ("connect your calendar") is pointless once real data is imported.
+    announcements: Array.isArray(customAnn) ? customAnn : imported ? [] : DEMO_ANNOUNCEMENTS,
   });
 });
 

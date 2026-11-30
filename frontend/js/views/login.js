@@ -58,6 +58,12 @@ export default function loginView({ container, query }) {
                 <input class="input" id="password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required>
                 <span class="hint">${t('login.passwordHint')}</span>
               </div>
+              ${cfg.signup === 'invite' ? html`
+              <div class="field">
+                <label for="invite">${t('login.invite')} <span class="faint">(${t('common.optional')})</span></label>
+                <input class="input mono" id="invite" name="invite" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100">
+                <span class="hint">${t('login.inviteHint')}</span>
+              </div>` : ''}
               <div class="field">
                 <label for="name">${t('login.name')} <span class="faint">(${t('common.optional')})</span></label>
                 <input class="input" id="name" name="name" type="text" autocomplete="name" placeholder="${t('login.namePh')}" maxlength="80">

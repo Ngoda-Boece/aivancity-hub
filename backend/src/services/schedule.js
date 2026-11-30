@@ -1,7 +1,7 @@
 'use strict';
 
-const dns = require('dns').promises;
 const net = require('net');
+const { isWorker } = require('../lib/runtime');
 const config = require('../config');
 const microsoft = require('./microsoft');
 const { store } = require('./store');
@@ -10,6 +10,7 @@ const { TtlCache } = require('../lib/cache');
 const { HttpError } = require('../lib/http');
 const { resolveRoom } = require('../data/campus');
 const { demoSchedule } = require('../data/demo');
+const { academicsFor } = require('./academics');
 
 const icsCache = new TtlCache(5 * 60 * 1000, 100);
 const MAX_ICS_BYTES = 5 * 1024 * 1024;
@@ -42,6 +43,13 @@ async function assertSafeUrl(raw) {
   if (config.icsAllowedHosts.length && !config.icsAllowedHosts.some(h => host === h || host.endsWith(`.${h}`))) {
     throw new HttpError(400, 'host_not_allowed', 'Ce domaine de calendrier n’est pas autorisé.');
   }
+  if (isWorker) {
+    // Workers have no DNS API and no private network to reach; only literal IPs are checked.
+    if (net.isIP(host) && isPrivateAddress(host)) throw new HttpError(400, 'bad_url', 'Adresse non autorisée.');
+    if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal')) throw new HttpError(400, 'bad_url', 'Adresse non autorisée.');
+    return url;
+  }
+  const dns = require('dns').promises;
   const addresses = net.isIP(host) ? [{ address: host }] : await dns.lookup(host, { all: true }).catch(() => []);
   if (!addresses.length) throw new HttpError(400, 'bad_url', 'Domaine introuvable.');
   if (addresses.some(a => isPrivateAddress(a.address))) throw new HttpError(400, 'bad_url', 'Adresse non autorisée.');
@@ -84,7 +92,19 @@ async function icsEvents(url, from, to) {
   return expandCalendar(text, from.getTime(), to.getTime());
 }
 
-const decorate = events => events.map(e => ({ ...e, room: resolveRoom(e.location) }));
+/**
+ * The school's iCal export (Aimara) packs "Course | Type | Teacher" into SUMMARY:
+ * keep the course as the title and move type/teacher to the description.
+ */
+function splitAimara(e) {
+  if (!e.title || !e.title.includes('|')) return e;
+  const [course, type, ...rest] = e.title.split('|').map(s => s.trim());
+  const teacher = rest.filter(Boolean).join(', ');
+  const extra = [type, teacher].filter(Boolean).join(' · ');
+  return { ...e, title: course || e.title, description: [extra, e.description].filter(Boolean).join('\n') };
+}
+
+const decorate = events => events.map(e => ({ ...splitAimara(e), room: resolveRoom(e.location) }));
 
 /**
  * Returns the student's timetable from the best available source:
@@ -104,6 +124,14 @@ async function getSchedule({ user, session }, from, to) {
     if (!url) continue;
     try {
       return { source, events: decorate(await icsEvents(url, from, to)) };
+    } catch (err) { errors.push(err.message); }
+  }
+
+  // Snapshot of the student's iCal export imported by the administrator (npm run import).
+  const snapshot = academicsFor(user.email)?.icsSnapshot;
+  if (snapshot) {
+    try {
+      return { source: 'ics-snapshot', snapshotAt: academicsFor(user.email).importedAt || null, events: decorate(expandCalendar(snapshot, from.getTime(), to.getTime())), errors };
     } catch (err) { errors.push(err.message); }
   }
 

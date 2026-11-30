@@ -1,0 +1,64 @@
+'use strict';
+
+// Which push notifications are due, at a given time, from a timetable + deadlines.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ah-notif-'));
+process.env.JWT_SECRET = 'z'.repeat(40);
+
+const ICS = [
+  'BEGIN:VCALENDAR', 'VERSION:2.0',
+  'BEGIN:VEVENT', 'UID:1', 'DTSTART;TZID=Europe/Paris:20261201T090000', 'DTEND;TZID=Europe/Paris:20261201T110000',
+  'SUMMARY:Data Governance | Cours | KOUAKOU-KAN Stéphane', 'LOCATION:106 - VECTOR (H)', 'END:VEVENT',
+  'BEGIN:VEVENT', 'UID:2', 'DTSTART;TZID=Europe/Paris:20261201T111500', 'DTEND;TZID=Europe/Paris:20261201T131500',
+  'SUMMARY:MLOps | Cours | ESTIVAL Josselin', 'LOCATION:104 - Quantum', 'END:VEVENT',
+  'END:VCALENDAR',
+].join('\r\n');
+
+const { academics } = require('../src/services/academics');
+const { planFor } = require('../src/services/notifications');
+const EMAIL = 'jean.dupont@aivancity.education';
+academics.set(EMAIL, {
+  icsSnapshot: ICS,
+  deadlines: [{ id: 'velo', title: 'Devoir VéloCité', course: 'MLOps', due: '2026-12-06T22:59:00Z' }],
+});
+const fresh = () => ({ subs: [{}], prefs: { courseBefore: 15, morning: true, deadlines: true, changes: true }, sent: {} });
+
+test('course reminder 15 min before, with clean title and room', async () => {
+  const due = await planFor(EMAIL, fresh(), Date.parse('2026-12-01T07:46:00Z')); // 08:46 Paris
+  const c = due.find(n => n.key.startsWith('c:'));
+  assert.ok(c, 'reminder expected');
+  assert.equal(c.message.title, 'Data Governance à 09:00');
+  assert.match(c.message.body, /106/);
+  assert.equal((await planFor(EMAIL, fresh(), Date.parse('2026-12-01T07:20:00Z'))).filter(n => n.key.startsWith('c:')).length, 0, 'too early');
+});
+
+test('morning summary at 7:00 Paris lists the day', async () => {
+  const due = await planFor(EMAIL, fresh(), Date.parse('2026-12-01T06:02:00Z')); // 07:02 Paris
+  const m = due.find(n => n.key.startsWith('m:'));
+  assert.equal(m.message.title, "Aujourd'hui : 2 cours");
+  assert.match(m.message.body, /09:00 Data Governance/);
+  assert.match(m.message.body, /11:15 MLOps/);
+});
+
+test('deadline reminders the day before and 3 h before, once each', async () => {
+  const r = fresh();
+  const day = await planFor(EMAIL, r, Date.parse('2026-12-05T23:30:00Z'));
+  const d = day.find(n => n.key.startsWith('d:'));
+  assert.match(d.message.title, /demain : Devoir VéloCité/);
+  r.sent[d.key] = Date.now();
+  assert.equal((await planFor(EMAIL, r, Date.parse('2026-12-05T23:35:00Z'))).filter(n => n.key.startsWith('d:')).length, 0, 'not twice');
+  const h3 = await planFor(EMAIL, r, Date.parse('2026-12-06T20:30:00Z'));
+  assert.match(h3.find(n => n.key.startsWith('d:')).message.title, /dans 3 h/);
+});
+
+test('already-sent reminders are not repeated', async () => {
+  const r = fresh();
+  const first = await planFor(EMAIL, r, Date.parse('2026-12-01T07:46:00Z'));
+  for (const n of first) r.sent[n.key] = 1;
+  assert.equal((await planFor(EMAIL, r, Date.parse('2026-12-01T07:50:00Z'))).filter(n => n.key.startsWith('c:')).length, 0);
+});

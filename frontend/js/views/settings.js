@@ -8,6 +8,10 @@ import { logout } from '../core/session.js';
 import { rerender } from '../core/router.js';
 import { toast, toastError } from '../components/toast.js';
 import { confirmDialog } from '../components/modal.js';
+import {
+  isStandalone, isIos, canPromptInstall, onInstallChange, promptInstall,
+  pushSupported, currentSubscription, enablePush, disablePush,
+} from '../core/pwa.js';
 
 export default function settingsView({ container }) {
   const u = state.user;
@@ -15,7 +19,7 @@ export default function settingsView({ container }) {
   let pollTimer = null;
 
   const services = [
-    ['ai', 'sparkles'], ['outlook', 'calendar'], ['emailDelivery', 'mail'],
+    ['push', 'bell'], ['ai', 'sparkles'], ['outlook', 'calendar'], ['emailDelivery', 'mail'],
     ['aipoints', 'trophy'], ['schoolCalendar', 'link'], ['scraping', 'refresh'],
   ];
 
@@ -68,6 +72,17 @@ export default function settingsView({ container }) {
             ${['system', 'light', 'dark'].map(m => html`<button data-theme-mode="${m}" aria-pressed="${getThemePref() === m}">${t(`settings.themes.${m}`)}</button>`)}
           </div>
         </div>
+      </section>
+
+      <section class="card" id="notifications">
+        <div class="card-head"><h2>${t('settings.notif')}</h2><span data-push-badge></span></div>
+        <p class="muted" style="margin-bottom:16px">${t('settings.notifLede')}</p>
+        <div data-push></div>
+      </section>
+
+      <section class="card" id="install">
+        <div class="card-head"><h2>${t('settings.install')}</h2></div>
+        <div data-install></div>
       </section>
 
       <section class="card" id="calendar">
@@ -196,5 +211,90 @@ export default function settingsView({ container }) {
     });
   }
 
-  return { destroy: () => clearTimeout(pollTimer) };
+  /* Install (PWA) */
+  const paintInstall = () => {
+    const el = $('[data-install]', container);
+    if (!el) return;
+    if (isStandalone()) return mount(el, html`<div class="notice notice-ok">${icon('check')}<div>${t('settings.installed')}</div></div>`);
+    mount(el, html`<p class="muted" style="margin-bottom:12px">${t('settings.installLede')}</p>
+      ${canPromptInstall() ? html`<button class="btn btn-primary" data-install-btn>${icon('download')}${t('settings.installBtn')}</button>`
+        : html`<p class="faint" style="font-size:var(--fs-sm)">${isIos() ? t('settings.installIos') : t('settings.installOther')}</p>`}`);
+  };
+  paintInstall();
+  const offInstall = onInstallChange(paintInstall);
+  on(container, 'click', '[data-install-btn]', async () => { await promptInstall(); paintInstall(); });
+
+  /* Push notifications */
+  let push = null;
+  const pushEl = $('[data-push]', container);
+  async function paintPush() {
+    if (!pushSupported()) {
+      return mount(pushEl, html`<div class="notice notice-warn">${icon('info')}<div>${isIos() && !isStandalone() ? t('settings.notifIos') : t('settings.notifUnsupported')}</div></div>`);
+    }
+    try {
+      push = await api.get('/push');
+    } catch (err) { return mount(pushEl, html`<p class="muted">${err.message}</p>`); }
+    if (!push.enabled) return mount(pushEl, html`<p class="muted">${t('settings.notifServerOff')}</p>`);
+    const sub = await currentSubscription();
+    const here = Boolean(sub);
+    const denied = Notification.permission === 'denied';
+    mount($('[data-push-badge]', container), html`<span class="badge ${here ? 'badge-ok' : ''}">${here ? t('settings.notifOn') : t('settings.notifOff')}</span>`);
+    const p = push.prefs;
+    mount(pushEl, html`
+      ${denied ? html`<div class="notice notice-danger" style="margin-bottom:12px">${icon('alert')}<div>${t('settings.notifDenied')}</div></div>` : ''}
+      ${isIos() && !isStandalone() ? html`<div class="notice" style="margin-bottom:12px">${icon('info')}<div>${t('settings.notifIos')}</div></div>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+        ${here ? html`<button class="btn" data-push-off>${t('settings.notifDisable')}</button><button class="btn btn-primary" data-push-test>${icon('bell')}${t('settings.notifTest')}</button>`
+          : html`<button class="btn btn-primary" data-push-on ${denied ? 'disabled' : ''}>${icon('bell')}${t('settings.notifEnable')}</button>`}
+      </div>
+      <form data-push-prefs>
+        <div class="setting-row">
+          <div><b>${t('settings.notifBefore')}</b></div>
+          <select class="input" name="courseBefore" style="max-width:180px">
+            ${[0, 5, 10, 15, 30, 60].map(n => html`<option value="${n}" ${p.courseBefore === n ? 'selected' : ''}>${t('settings.notifMinutes', { n })}</option>`)}
+          </select>
+        </div>
+        ${['morning', 'deadlines', 'changes'].map(k => html`
+        <label class="setting-row" style="cursor:pointer">
+          <div><b>${t(`settings.notif${k[0].toUpperCase()}${k.slice(1)}`)}</b></div>
+          <input type="checkbox" name="${k}" ${p[k] ? 'checked' : ''} style="width:20px;height:20px">
+        </label>`)}
+      </form>
+      <p class="faint" style="font-size:var(--fs-xs);margin-top:8px">${t('settings.notifDevices', { n: push.devices.length })}${push.devices.length ? ` : ${push.devices.map(d => d.label || '?').join(', ')}` : ''}</p>`);
+  }
+  paintPush();
+
+  on(container, 'click', '[data-push-on]', async (_e, b) => {
+    setBusy(b, true);
+    try {
+      await enablePush(push.publicKey);
+      toast(t('settings.notifOn'), { type: 'ok' });
+    } catch (err) {
+      if (err.code === 'denied') toast(t('settings.notifDenied'), { type: 'error' });
+      else toastError(err);
+    } finally { paintPush(); }
+  });
+  on(container, 'click', '[data-push-off]', async (_e, b) => {
+    setBusy(b, true);
+    await disablePush();
+    paintPush();
+  });
+  on(container, 'click', '[data-push-test]', async (_e, b) => {
+    setBusy(b, true);
+    try {
+      await api.post('/push/test');
+      toast(t('settings.notifTestSent'), { type: 'ok' });
+    } catch (err) { toastError(err); } finally { setBusy(b, false); }
+  });
+  on(container, 'change', '[data-push-prefs]', async (_e, form) => {
+    const f = form.closest('form');
+    try {
+      await api.put('/push/prefs', {
+        courseBefore: Number(f.courseBefore.value), morning: f.morning.checked, deadlines: f.deadlines.checked, changes: f.changes.checked,
+      });
+      toast(t('settings.notifSaved'), { type: 'ok' });
+    } catch (err) { toastError(err); }
+  });
+
+  return { destroy: () => { clearTimeout(pollTimer); offInstall(); } };
 }

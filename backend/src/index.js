@@ -7,7 +7,8 @@ const { store } = require('./services/store');
 const server = createApp().listen(config.port, () => {
   console.log(`Aivancity Hub → http://localhost:${config.port}`);
   const flags = {
-    'IA (Mistral)': Boolean(config.mistral.apiKey),
+    'IA (gateway ou Mistral)': Boolean((config.gateway.appKey && config.gateway.url) || config.mistral.apiKey),
+    'Notifications push': Boolean(config.vapid.publicKey && config.vapid.privateKey),
     'Connexion Microsoft': config.microsoft.enabled,
     'SMTP': config.smtp.enabled,
     'AI Points': Boolean(config.aipointsCsvUrl),

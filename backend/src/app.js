@@ -7,7 +7,10 @@ const { securityHeaders, parseCookies, csrfGuard } = require('./middleware/secur
 const { loadSession, requireAuth } = require('./middleware/auth');
 const { notFound, errorHandler } = require('./middleware/errors');
 
-const FRONTEND = path.join(__dirname, '..', '..', 'frontend');
+const { isWorker } = require('./lib/runtime');
+
+// On Workers the frontend is served by static assets (wrangler.toml), not by Express.
+const FRONTEND = isWorker ? null : path.join(__dirname, '..', '..', 'frontend');
 
 function createApp() {
   const app = express();
@@ -23,7 +26,7 @@ function createApp() {
   api.use(loadSession);
   api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
-  api.get('/health', (_req, res) => res.json({ ok: true, uptime: Math.round(process.uptime()) }));
+  api.get('/health', (_req, res) => res.json({ ok: true, runtime: isWorker ? 'workers' : 'node' }));
   api.use(require('./routes/auth'));
 
   api.use(requireAuth);
@@ -33,18 +36,19 @@ function createApp() {
   api.use(require('./routes/bookings'));
   api.use(require('./routes/jobs'));
   api.use(require('./routes/sync'));
+  api.use(require('./routes/push'));
 
   api.use(notFound);
   app.use('/api', api);
 
-  app.use(express.static(FRONTEND, {
+  if (FRONTEND) app.use(express.static(FRONTEND, {
     index: 'index.html',
     setHeaders(res, file) {
       // HTML must revalidate so new deploys are picked up; assets can be cached briefly.
-      res.setHeader('Cache-Control', file.endsWith('.html') ? 'no-cache' : 'public, max-age=3600');
+      res.setHeader('Cache-Control', file.endsWith('.html') || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=3600');
     },
   }));
-  app.get('*', (_req, res) => res.sendFile(path.join(FRONTEND, 'index.html')));
+  if (FRONTEND) app.get('*', (_req, res) => res.sendFile(path.join(FRONTEND, 'index.html')));
 
   app.use(errorHandler);
   return app;

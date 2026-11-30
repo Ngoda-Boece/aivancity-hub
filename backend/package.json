@@ -11,7 +11,14 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "test": "node --test \"test/*.test.js\"",
-    "accounts": "node src/cli/accounts.js"
+    "accounts": "node src/cli/accounts.js",
+    "dev:worker": "wrangler dev",
+    "deploy": "wrangler d1 migrations apply aivancity-hub --remote && wrangler deploy",
+    "secrets": "node scripts/setup-secrets.mjs",
+    "import": "node scripts/import-academics.mjs",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/restore.mjs",
+    "restore:test": "node scripts/restore.mjs --test"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

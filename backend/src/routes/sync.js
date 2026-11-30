@@ -12,8 +12,15 @@ const router = express.Router();
  * with ENABLE_SCRAPING=true, which only makes sense when the server runs on
  * the student's own computer (it opens a browser window there).
  */
+/**
+ * The scraper drives the browser profile of whoever runs the server, so only
+ * the administrators listed in ADMIN_EMAILS may start it (F-004).
+ */
+const isAdmin = user => config.adminEmails.includes(String(user?.email || '').toLowerCase());
+
 router.post('/sync', (req, res) => {
   if (!config.enableScraping) throw new HttpError(404, 'sync_disabled', 'Synchronisation locale désactivée.');
+  if (!isAdmin(req.user)) throw new HttpError(403, 'admin_only', 'Synchronisation réservée à l’administrateur du serveur.');
   const state = sessionState(req.session.sid);
   if (state.scrape?.status === 'running') return res.status(202).json({ status: 'running' });
 
@@ -36,7 +43,7 @@ router.post('/sync', (req, res) => {
 
 router.get('/sync', (req, res) => {
   const s = req.session?.state?.scrape;
-  res.json({ enabled: config.enableScraping, status: s?.status || 'idle', finishedAt: s?.finishedAt || null });
+  res.json({ enabled: config.enableScraping && isAdmin(req.user), status: s?.status || 'idle', finishedAt: s?.finishedAt || null });
 });
 
 module.exports = router;

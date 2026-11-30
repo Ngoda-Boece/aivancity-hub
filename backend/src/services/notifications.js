@@ -1,0 +1,221 @@
+'use strict';
+
+const path = require('path');
+const crypto = require('crypto');
+const config = require('../config');
+const { JsonStore } = require('./store');
+const { sendPush } = require('./webpush');
+const { getSchedule } = require('./schedule');
+const { academicsFor } = require('./academics');
+
+/**
+ * Push subscriptions and notification settings, keyed by school e-mail:
+ *   { subs: [{ endpoint, keys, createdAt, label }], prefs, sent: { key: ts }, planHash }
+ */
+const pushStore = new JsonStore(path.join(config.dataDir, 'push.json'), 'push');
+
+const DEFAULT_PREFS = { courseBefore: 15, morning: true, deadlines: true, changes: true };
+const MAX_SUBS = 5;
+const TZ = 'Europe/Paris';
+const MIN = 60 * 1000;
+const HOUR = 60 * MIN;
+
+function record(email) {
+  const key = email.toLowerCase();
+  const r = pushStore.get(key) || { subs: [], prefs: { ...DEFAULT_PREFS }, sent: {} };
+  r.prefs = { ...DEFAULT_PREFS, ...r.prefs };
+  r.sent ||= {};
+  return r;
+}
+
+function save(email, r) {
+  pushStore.set(email.toLowerCase(), r.subs.length ? r : null);
+}
+
+function publicState(email) {
+  const r = record(email);
+  return {
+    enabled: Boolean(config.vapid.publicKey && config.vapid.privateKey),
+    publicKey: config.vapid.publicKey || null,
+    devices: r.subs.map(s => ({ id: subId(s.endpoint), label: s.label || '', createdAt: s.createdAt })),
+    prefs: r.prefs,
+  };
+}
+
+const subId = endpoint => crypto.createHash('sha256').update(endpoint).digest('hex').slice(0, 12);
+
+function subscribe(email, sub, label) {
+  const r = record(email);
+  r.subs = r.subs.filter(s => s.endpoint !== sub.endpoint);
+  r.subs.push({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, createdAt: new Date().toISOString(), label });
+  r.subs = r.subs.slice(-MAX_SUBS);
+  save(email, r);
+  return subId(sub.endpoint);
+}
+
+function unsubscribe(email, { endpoint, id }) {
+  const r = record(email);
+  r.subs = r.subs.filter(s => s.endpoint !== endpoint && subId(s.endpoint) !== id);
+  save(email, r);
+}
+
+function setPrefs(email, prefs) {
+  const r = record(email);
+  const before = Number(prefs.courseBefore);
+  r.prefs = {
+    courseBefore: [0, 5, 10, 15, 30, 60].includes(before) ? before : r.prefs.courseBefore,
+    morning: Boolean(prefs.morning),
+    deadlines: Boolean(prefs.deadlines),
+    changes: Boolean(prefs.changes),
+  };
+  if (r.subs.length) save(email, r);
+  return r.prefs;
+}
+
+/** Sends a message to every device of a user; removes subscriptions that no longer exist. */
+async function notifyUser(email, message, options) {
+  if (!config.vapid.publicKey || !config.vapid.privateKey) return { sent: 0, failed: 0 };
+  const r = record(email);
+  let sent = 0;
+  let failed = 0;
+  const keep = [];
+  for (const sub of r.subs) {
+    try {
+      const res = await sendPush(sub, message, config.vapid, options);
+      if (res.ok) sent++;
+      else failed++;
+      if (!res.gone) keep.push(sub);
+      if (!res.ok && !res.gone) console.warn(`[push] ${new URL(sub.endpoint).hostname} → ${res.status}`);
+    } catch (err) {
+      failed++;
+      keep.push(sub);
+      console.warn('[push] send failed:', err.message);
+    }
+  }
+  if (keep.length !== r.subs.length) { r.subs = keep; save(email, r); }
+  return { sent, failed };
+}
+
+/* ---------------------------------------------------------------- planner */
+
+function paris(date) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', {
+    timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(date).map(x => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, hour: +p.hour, minute: +p.minute, hm: `${p.hour}:${p.minute}` };
+}
+
+const hm = iso => paris(new Date(iso)).hm;
+const cleanTitle = t => String(t || 'Cours').split('|').map(s => s.trim()).filter(Boolean)[0] || 'Cours';
+const roomOf = e => e.room?.name || e.location || '';
+
+function planHash(events) {
+  const sig = events.map(e => `${e.start}|${e.end}|${cleanTitle(e.title)}|${e.location || ''}`).sort().join('\n');
+  return crypto.createHash('sha256').update(sig).digest('hex').slice(0, 16);
+}
+
+/**
+ * Decides which notifications are due for one user at `now`. Runs every
+ * 5 minutes from the Workers cron trigger; `sent` keys make it idempotent.
+ */
+async function planFor(email, r, now) {
+  const out = [];
+  const { prefs, sent } = r;
+  const user = { email, name: email, provider: 'local' };
+
+  let schedule = null;
+  try {
+    schedule = await getSchedule({ user, session: null }, new Date(now - HOUR), new Date(now + 14 * 24 * HOUR));
+  } catch (err) {
+    console.warn('[notify] schedule failed:', err.message);
+  }
+  const events = schedule && schedule.source !== 'demo' ? schedule.events.filter(e => !e.allDay) : [];
+
+  // 1. Course reminders, `courseBefore` minutes ahead (window of one cron period).
+  if (prefs.courseBefore > 0) {
+    for (const e of events) {
+      const lead = new Date(e.start).getTime() - now;
+      const key = `c:${e.start}:${cleanTitle(e.title)}`;
+      if (lead > 0 && lead <= prefs.courseBefore * MIN + 2 * MIN && !sent[key]) {
+        if (/jour f[ée]ri[ée]|semaine rattrapage/i.test(e.title)) continue;
+        out.push({ key, urgency: 'high', ttl: Math.max(60, Math.round(lead / 1000)), message: {
+          title: `${cleanTitle(e.title)} à ${hm(e.start)}`,
+          body: [roomOf(e) && `Salle ${roomOf(e)}`, `dans ${Math.max(1, Math.round(lead / MIN))} min`].filter(Boolean).join(' · '),
+          tag: `course-${e.start}`, url: '/#/schedule',
+        } });
+      }
+    }
+  }
+
+  // 2. Morning summary at 7:00 (Paris), only on days with courses.
+  const p = paris(new Date(now));
+  if (prefs.morning && p.hour === 7 && !sent[`m:${p.day}`]) {
+    const today = events.filter(e => paris(new Date(e.start)).day === p.day && !/jour f[ée]ri[ée]/i.test(e.title));
+    if (today.length) {
+      out.push({ key: `m:${p.day}`, message: {
+        title: `Aujourd'hui : ${today.length} cours`,
+        body: today.slice(0, 4).map(e => `${hm(e.start)} ${cleanTitle(e.title)}${roomOf(e) ? ` (${roomOf(e)})` : ''}`).join('\n'),
+        tag: `morning-${p.day}`, url: '/#/',
+      } });
+    } else {
+      sent[`m:${p.day}`] = now; // nothing to say today
+    }
+  }
+
+  // 3. Deadlines: the day before (24 h) and 3 h before.
+  if (prefs.deadlines) {
+    for (const d of academicsFor(email)?.deadlines || []) {
+      if (!d.due) continue;
+      const left = new Date(d.due).getTime() - now;
+      for (const [label, ahead] of [['24h', 24 * HOUR], ['3h', 3 * HOUR]]) {
+        const key = `d:${d.id || d.title}:${label}`;
+        if (left > 0 && left <= ahead && left > ahead - 6 * HOUR && !sent[key]) {
+          out.push({ key, urgency: 'high', message: {
+            title: `Échéance ${label === '24h' ? 'demain' : 'dans 3 h'} : ${d.title}`,
+            body: `${d.course ? `${d.course} · ` : ''}à rendre ${new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, weekday: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(d.due))}`,
+            tag: `deadline-${d.id || d.title}`, url: '/#/studies',
+          } });
+          break;
+        }
+      }
+    }
+  }
+
+  // 4. Timetable changes (live iCal sources only; a snapshot never changes).
+  if (schedule && ['ics', 'school-ics', 'outlook'].includes(schedule.source)) {
+    const upcoming = events.filter(e => new Date(e.end).getTime() > now);
+    const hash = planHash(upcoming);
+    if (r.planHash && r.planHash !== hash && prefs.changes) {
+      out.push({ key: `p:${hash}`, message: {
+        title: 'Ton emploi du temps a changé',
+        body: 'Un cours des deux prochaines semaines a été ajouté, déplacé ou supprimé.',
+        tag: 'plan-change', url: '/#/schedule',
+      } });
+    }
+    r.planHash = hash;
+  }
+  return out;
+}
+
+/** Cron entry point: plans and sends every due notification. */
+async function runNotifications(now = Date.now()) {
+  if (!config.vapid.publicKey || !config.vapid.privateKey) return { users: 0, sent: 0 };
+  let total = 0;
+  const users = Object.keys(pushStore.data.users);
+  for (const email of users) {
+    const r = record(email);
+    if (!r.subs.length) continue;
+    const due = await planFor(email, r, now);
+    for (const n of due) {
+      const res = await notifyUser(email, n.message, { urgency: n.urgency || 'normal', ttl: n.ttl || 4 * 3600, topic: n.message.tag });
+      if (res.sent) { r.sent[n.key] = now; total += res.sent; }
+    }
+    for (const [k, ts] of Object.entries(r.sent)) if (now - ts > 7 * 24 * HOUR) delete r.sent[k];
+    const fresh = record(email); // notifyUser may have pruned devices
+    r.subs = fresh.subs;
+    save(email, r);
+  }
+  return { users: users.length, sent: total };
+}
+
+module.exports = { pushStore, publicState, subscribe, unsubscribe, setPrefs, notifyUser, runNotifications, planFor, DEFAULT_PREFS };

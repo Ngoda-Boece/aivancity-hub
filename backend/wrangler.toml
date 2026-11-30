@@ -1,0 +1,50 @@
+﻿# Aivancity Hub sur Cloudflare Workers (offre gratuite).
+# Même application Express que sous Node, grâce à nodejs_compat ; le frontend est servi en fichiers statiques.
+name = "aivancity-hub"
+main = "src/worker.mjs"
+compatibility_date = "2025-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "../frontend"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# iconv-lite (tiré par body-parser) ne se charge pas dans workerd : remplacé par un module UTF-8 minimal.
+[alias]
+"iconv-lite" = "./src/lib/iconv-lite-worker.js"
+# Le scraper local (Playwright) n'existe pas sur Workers.
+"playwright" = "./src/lib/unavailable-worker.js"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "aivancity-hub"
+database_id = "88777728-4c53-4443-94fd-d1c9808d21b6"
+migrations_dir = "migrations"
+
+# Assistants IA : appel direct du Worker ai-gateway (pas de clé de fournisseur ici).
+[[services]]
+binding = "GATEWAY"
+service = "ai-gateway"
+
+# Notifications push : toutes les 5 minutes.
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+NODE_ENV = "production"
+ALLOWED_EMAIL_DOMAINS = "aivancity.education"
+ALLOW_LOCAL_LOGIN = "true"
+SESSION_TTL_HOURS = "720"
+ENABLE_SCRAPING = "false"
+ICS_ALLOWED_HOSTS = "ical.aimaira.com,outlook.office365.com,outlook.office.com,calendar.google.com"
+PUBLIC_URL = "https://aivancity-hub.ngodaboece237.workers.dev"
+VAPID_SUBJECT = "https://github.com/Ngoda-Boece/aivancity-hub"
+# Secrets (wrangler secret put) : JWT_SECRET, INVITE_CODES, ADMIN_EMAILS, ALLOWED_EMAILS,
+# VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, GATEWAY_APP_KEY.
+
+[observability]
+enabled = true

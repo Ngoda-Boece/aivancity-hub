@@ -3,6 +3,9 @@
 const express = require('express');
 const config = require('../config');
 const { store } = require('../services/store');
+const { aiAvailable } = require('../services/mistral');
+const { academicsFor } = require('../services/academics');
+const push = require('../services/notifications');
 const { fetchIcs } = require('../services/schedule');
 const { asyncRoute } = require('../lib/http');
 const { cleanText } = require('../lib/text');
@@ -11,12 +14,14 @@ const router = express.Router();
 
 function capabilities(req) {
   return {
-    ai: Boolean(config.mistral.apiKey),
+    ai: aiAvailable(),
     outlook: req.user.provider === 'microsoft' && Boolean(req.session?.state?.ms),
     emailDelivery: req.user.provider === 'microsoft' || config.smtp.enabled,
     aipoints: Boolean(config.aipointsCsvUrl),
     schoolCalendar: Boolean(config.scheduleIcsUrl),
-    scraping: config.enableScraping,
+    scraping: config.enableScraping && config.adminEmails.includes(req.user.email.toLowerCase()),
+    push: push.publicState(req.user.email).enabled,
+    imported: Boolean(academicsFor(req.user.email)),
   };
 }
 

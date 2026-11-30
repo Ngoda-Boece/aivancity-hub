@@ -197,7 +197,8 @@ export default function studiesView({ container }) {
       mount($('[data-att]', container), att ? html`<span class="eyebrow">${t('studies.attendance')}</span>
         <div class="stat-value" style="margin-top:12px">${att.rate}%</div>
         <div class="progress" style="margin:10px 0 8px"><span style="width:${att.rate}%;background:${att.rate >= 90 ? 'var(--ok)' : att.rate >= 80 ? 'var(--warn)' : 'var(--danger)'}"></span></div>
-        <div class="stat-label">${t('studies.attendanceHint', { present: att.present, absent: att.absent })}</div>`
+        <div class="stat-label">${t('studies.attendanceHint', { present: att.present, absent: att.absent })}</div>
+        ${att.note ? html`<div class="stat-label faint" style="margin-top:4px">${att.note}</div>` : ''}`
         : html`<span class="eyebrow">${t('studies.attendance')}</span><p class="muted" style="margin-top:12px">${t('studies.noAttendance')}</p>`);
 
       const deadlines = (a.deadlines || []).filter(d => !d.due || new Date(d.due) > Date.now());
@@ -208,7 +209,7 @@ export default function studiesView({ container }) {
       mount($('[data-grades]', container), a.grades?.length ? html`<div class="rows">${a.grades.map(g => html`
         <div class="row">
           <span class="grade-pill ${typeof g.score === 'number' ? gradeClass((g.score / (g.outOf || 20)) * 20) : ''}">${typeof g.score === 'number' ? f.number(g.score, 2) : (g.scoreText || '—')}</span>
-          <div class="row-main"><div class="row-title">${g.item}</div><div class="row-sub">${g.course}${g.coef ? ` · coef ${g.coef}` : ''}</div></div>
+          <div class="row-main"><div class="row-title">${g.item}</div><div class="row-sub">${g.course}${g.coef ? ` · coef ${g.coef}` : ''}${g.year ? ` · ${g.year}` : ''}</div></div>
           ${g.date ? html`<div class="row-end muted" style="font-size:var(--fs-sm)">${f.dayMonth(g.date)}</div>` : ''}
         </div>`)}</div>` : emptyState('cap', t('studies.noGrades'), ''));
 
@@ -217,7 +218,7 @@ export default function studiesView({ container }) {
           <span class="course-dot" style="background:${f.colorFor(c.title)}"></span>
           <div class="row-main"><div class="row-title">${c.title}</div>
             ${typeof c.progress === 'number' ? html`<div class="progress" style="margin-top:6px"><span style="width:${c.progress}%;background:${f.colorFor(c.title)}"></span></div>` : ''}</div>
-          <div class="row-end mono muted" style="font-size:var(--fs-sm)">${c.code || ''}${typeof c.progress === 'number' ? html` · ${c.progress}%` : ''}</div>
+          <div class="row-end mono muted" style="font-size:var(--fs-sm)">${c.semester ? `${c.semester} · ` : ''}${c.code || ''}${typeof c.progress === 'number' ? html` · ${c.progress}%` : ''}</div>
         </div>`)}</div>` : emptyState('book', t('studies.noCourses'), ''));
     } catch (err) {
       mount($('[data-grades]', container), errorState(err));
