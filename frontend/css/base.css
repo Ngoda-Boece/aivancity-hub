@@ -1,6 +1,8 @@
 /* Reset + valeurs par défaut des éléments */
 
 *, *::before, *::after { box-sizing: border-box; }
+/* The hidden attribute always wins over component display rules (flex, grid…). */
+[hidden] { display: none !important; }
 
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 

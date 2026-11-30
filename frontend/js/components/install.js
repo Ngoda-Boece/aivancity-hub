@@ -50,6 +50,11 @@ function stepsList(target) {
   return html`<ol class="install-steps">${steps.map((s, i) => html`<li><span class="install-num" aria-hidden="true">${i + 1}</span><span>${s}</span></li>`)}</ol>`;
 }
 
+/** Device label + numbered steps, reused by the first-launch guide. */
+export function installSteps(target = installTarget()) {
+  return html`<p class="eyebrow install-device">${t('install.forDevice', { device: deviceLabel(target) || t('install.thisBrowser') })}</p>${stepsList(target)}`;
+}
+
 /** Card body used in Paramètres: installed, one-tap button, or the right manual steps. */
 export function paintInstallCard(el) {
   if (!el) return () => {};
@@ -84,22 +89,24 @@ export function openInstallGuide() {
   });
 }
 
-const DISMISS_KEY = 'install-banner-dismissed';
+const SNOOZE_KEY = 'install-banner-until';
+const SNOOZE_DAYS = 7;
 
 /** Discreet invitation at the top of "Aujourd'hui", phones only, until installed or dismissed. */
 export function mountInstallBanner(container) {
   const phone = installTarget().os !== 'desktop';
-  if (!phone || isStandalone() || storage.get(userKey(DISMISS_KEY))) return;
+  // Not during the first-launch guide (it already covers installing), and "Plus tard" means 7 days.
+  if (!phone || isStandalone() || !storage.get(userKey('welcome-v1')) || Number(storage.get(userKey(SNOOZE_KEY), 0)) > Date.now()) return;
   const el = document.createElement('div');
   el.className = 'notice notice-info install-banner';
   el.setAttribute('role', 'region');
   el.setAttribute('aria-label', t('install.title'));
   mount(el, html`${icon('download')}<div><strong>${t('install.bannerTitle')}</strong>${t('install.bannerBody')}</div>
-    <div class="actions"><button class="btn btn-sm btn-primary" data-install-open>${t('install.bannerCta')}</button><button class="btn btn-ghost icon-btn btn-sm" data-dismiss aria-label="${t('common.close')}">${icon('x')}</button></div>`);
+    <div class="actions"><button class="btn btn-sm btn-primary" data-install-open>${t('install.bannerCta')}</button><button class="btn btn-ghost btn-sm" data-dismiss>${t('install.later')}</button></div>`);
   container.prepend(el);
   $('[data-install-open]', el).addEventListener('click', () => (canPromptInstall() ? promptInstall() : openInstallGuide()));
   $('[data-dismiss]', el).addEventListener('click', () => {
-    storage.set(userKey(DISMISS_KEY), true);
+    storage.set(userKey(SNOOZE_KEY), Date.now() + SNOOZE_DAYS * 864e5);
     el.classList.add('is-leaving');
     setTimeout(() => el.remove(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200);
   });

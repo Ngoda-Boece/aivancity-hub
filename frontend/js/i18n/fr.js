@@ -50,7 +50,7 @@ export default {
     nothingSoon: 'Rien de prévu', nothingSoonHint: 'Aucun cours dans les 7 prochains jours.',
     today: 'Aujourd’hui', freeDay: 'Journée libre', freeDayHint: 'Profitez-en pour avancer sur vos projets.',
     todo: 'Mes tâches', todoPh: 'Ajouter une tâche…', todoDue: 'Échéance', todoEmpty: 'Rien à faire. Ajoutez une tâche ci-dessus.',
-    todoOpen: ({ n }) => `${n} à faire`, todoToggle: 'Marquer comme faite', todoAddDue: 'Échéance', todoRemoved: 'Tâche supprimée.',
+    todoOpen: ({ n }) => `${n} à faire`, todoToggle: 'Marquer comme faite', todoAddDue: 'Échéance', todoRemoved: 'Tâche supprimée.', todoPending: ({ n }) => `${n} modification${n > 1 ? 's' : ''} en attente de réseau, envoi automatique au retour.`,
     deadlines: 'Échéances des cours', noDeadlines: 'Aucune échéance à venir.',
     events: 'À venir', noEvents: 'Aucun événement prévu', shortcuts: 'Raccourcis', connect: 'Connecter',
   },
@@ -199,7 +199,7 @@ export default {
     privacy: 'Vos conversations, tâches et brouillons restent dans ce navigateur. Le serveur ne conserve que votre lien d’agenda et l’historique de vos réservations.',
   },
   install: {
-    title: 'Installer le Hub', menu: 'Installer l’app', done: 'C’est fait',
+    title: 'Installer le Hub', menu: 'Installer l’app', done: 'C’est fait', later: 'Plus tard',
     lede: 'Une fois installé, le Hub s’ouvre depuis l’écran d’accueil comme une vraie app, plein écran, avec les notifications.',
     forDevice: 'Sur {device}', thisBrowser: 'ce navigateur',
     bannerTitle: 'Le Hub dans votre poche', bannerBody: ' Installez-le sur l’écran d’accueil : ouverture en un geste et notifications.', bannerCta: 'Installer',
@@ -216,5 +216,15 @@ export default {
   },
   net: {
     offlineTitle: 'Hors ligne.', offlineBody: 'Les informations affichées peuvent dater ; tout se met à jour dès le retour du réseau.', back: 'De nouveau en ligne, données à jour.',
+  },
+  welcome: {
+    title: 'Bienvenue', progress: ({ n, total }) => `Étape ${n} sur ${total}`, skip: 'Passer', next: 'Suivant', start: 'C’est parti',
+    hello: ({ name }) => `Bienvenue${name ? `, ${name}` : ''}.`, helloLede: 'Votre journée d’étudiant, réunie au même endroit.',
+    f1: 'Votre planning et votre prochain cours, toujours à jour.', f2: 'Vos notes, votre moyenne et vos échéances.', f3: 'Six assistants IA pour les e-mails, les révisions et la carrière.',
+    installTitle: 'Installez l’app.', installLede: 'Elle s’ouvre depuis l’écran d’accueil comme une vraie application, plein écran. Sur iPhone, c’est indispensable pour les notifications.',
+    notifTitle: 'Activez les notifications.', notifLede: 'Un rappel avant vos cours, le résumé du matin, vos échéances et les changements de planning. Tout se règle dans Paramètres.',
+    notifOn: 'C’est fait : les notifications sont activées sur cet appareil.',
+    notifIos: 'Sur iPhone, installez d’abord l’app puis ouvrez-la depuis son icône : vous pourrez activer les notifications dans Paramètres.',
+    notifLater: 'Les notifications ne sont pas disponibles ici pour l’instant. Vous pourrez les activer plus tard dans Paramètres.',
   },
 };

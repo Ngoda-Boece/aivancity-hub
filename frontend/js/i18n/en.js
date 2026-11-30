@@ -51,7 +51,7 @@ export default {
     nothingSoon: 'Nothing planned', nothingSoonHint: 'No classes in the next 7 days.',
     today: 'Today', freeDay: 'Free day', freeDayHint: 'A good moment to move your projects forward.',
     todo: 'My tasks', todoPh: 'Add a task…', todoDue: 'Due date', todoEmpty: 'Nothing to do. Add a task above.',
-    todoOpen: ({ n }) => `${n} open`, todoToggle: 'Mark as done', todoAddDue: 'Due date', todoRemoved: 'Task deleted.',
+    todoOpen: ({ n }) => `${n} open`, todoToggle: 'Mark as done', todoAddDue: 'Due date', todoRemoved: 'Task deleted.', todoPending: ({ n }) => `${n} change${n > 1 ? 's' : ''} waiting for the network, sent automatically.`,
     deadlines: 'Course deadlines', noDeadlines: 'No upcoming deadlines.',
     events: 'Coming up', noEvents: 'No events planned', shortcuts: 'Shortcuts', connect: 'Connect',
   },
@@ -200,7 +200,7 @@ export default {
     privacy: 'Your conversations, tasks and drafts stay in this browser. The server only keeps your calendar link and booking history.',
   },
   install: {
-    title: 'Install the Hub', menu: 'Install the app', done: 'Done',
+    title: 'Install the Hub', menu: 'Install the app', done: 'Done', later: 'Later',
     lede: 'Once installed, the Hub opens from your home screen like a real app, full screen, with notifications.',
     forDevice: 'On {device}', thisBrowser: 'this browser',
     bannerTitle: 'The Hub in your pocket', bannerBody: ' Add it to your home screen: one-tap access and notifications.', bannerCta: 'Install',
@@ -217,5 +217,15 @@ export default {
   },
   net: {
     offlineTitle: 'Offline.', offlineBody: 'What you see may be out of date; everything refreshes when the network is back.', back: 'Back online, data refreshed.',
+  },
+  welcome: {
+    title: 'Welcome', progress: ({ n, total }) => `Step ${n} of ${total}`, skip: 'Skip', next: 'Next', start: 'Let’s go',
+    hello: ({ name }) => `Welcome${name ? `, ${name}` : ''}.`, helloLede: 'Your student day, all in one place.',
+    f1: 'Your timetable and next class, always up to date.', f2: 'Your grades, average and deadlines.', f3: 'Six AI assistants for emails, revision and careers.',
+    installTitle: 'Install the app.', installLede: 'It opens from your home screen like a real app, full screen. On iPhone it is required for notifications.',
+    notifTitle: 'Turn on notifications.', notifLede: 'A reminder before your classes, the morning summary, your deadlines and timetable changes. All adjustable in Settings.',
+    notifOn: 'Done: notifications are on for this device.',
+    notifIos: 'On iPhone, install the app first and open it from its icon: you can then turn notifications on in Settings.',
+    notifLater: 'Notifications are not available here yet. You can turn them on later in Settings.',
   },
 };

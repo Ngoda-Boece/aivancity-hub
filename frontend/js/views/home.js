@@ -1,5 +1,6 @@
 import { html, mount, $, on } from '../core/dom.js';
-import { toast } from '../components/toast.js';
+import { toast, toastError } from '../components/toast.js';
+import { cachedTodos, loadTodos, onTodosChange, pendingCount, addTodo, toggleTodo, removeTodo, restoreTodo } from '../core/todos.js';
 import { mountInstallBanner } from '../components/install.js';
 import { icon } from '../core/icons.js';
 import { t, pick } from '../core/i18n.js';
@@ -47,6 +48,7 @@ export default function homeView({ container }) {
           </div>
         </form>
         <ul class="todo-list" data-todos></ul>
+        <p class="todo-sync faint" data-todo-sync role="status" hidden></p>
         <div class="card-sub-head"><span class="eyebrow">${t('home.deadlines')}</span><span data-deadline-badge></span></div>
         <div data-deadlines>${skeletonRows(2)}</div>
       </section>
@@ -70,22 +72,33 @@ export default function homeView({ container }) {
       </section>
     </div>`);
 
-  /* ---- Personal to-do (local to this browser, per user) ---- */
-  const todoKey = userKey('todos');
+  /* ---- Personal to-do: same list on every device (server), instant on screen ---- */
   const todosEl = $('[data-todos]', container);
-  const renderTodos = () => {
-    const todos = storage.get(todoKey, []);
+  const syncEl = $('[data-todo-sync]', container);
+  const renderTodos = (todos = cachedTodos()) => {
     const open = todos.filter(x => !x.done).length;
     $('[data-todo-count]', container).textContent = open ? t('home.todoOpen', { n: open }) : '';
     mount(todosEl, todos.length ? todos.map(td => html`
-      <li class="todo ${td.done ? 'done' : ''}">
+      <li class="todo ${td.done ? 'done' : ''}" data-id="${td.id}">
         <button class="todo-check" data-toggle="${td.id}" aria-label="${t('home.todoToggle')}" aria-pressed="${td.done}"><span class="todo-box">${icon('check')}</span></button>
         <span class="todo-title">${td.title}</span>
         ${td.due ? html`<span class="badge ${!td.done && td.due < f.dayKey(new Date()) ? 'badge-danger' : ''}">${f.dayMonth(td.due + 'T12:00:00')}</span>` : ''}
         <button class="btn btn-ghost icon-btn btn-sm" data-remove="${td.id}" aria-label="${t('common.delete')}">${icon('x')}</button>
       </li>`) : html`<li class="todo-empty muted">${t('home.todoEmpty')}</li>`);
+    const waiting = pendingCount();
+    syncEl.hidden = !waiting;
+    if (waiting) mount(syncEl, html`${icon('wifiOff')}<span>${t('home.todoPending', { n: waiting })}</span>`);
   };
   renderTodos();
+  const offTodos = onTodosChange(renderTodos);
+  const refreshTodos = () => loadTodos().then(renderTodos).catch(() => renderTodos());
+  refreshTodos();
+  // Back on this screen after using another device: show its changes.
+  const onVisible = () => { if (document.visibilityState === 'visible') refreshTodos(); };
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('online', refreshTodos);
+  const todoError = err => { toastError(err); refreshTodos(); };
+
   const todoForm = $('[data-todo-form]', container);
   const dueToggle = $('[data-due-toggle]', todoForm);
   const dueLabel = () => { $('[data-due-label]', todoForm).textContent = todoForm.due.value ? f.dayMonth(todoForm.due.value + 'T12:00:00') : t('home.todoAddDue'); };
@@ -101,41 +114,26 @@ export default function homeView({ container }) {
     e.preventDefault();
     const title = todoForm.title.value.trim();
     if (!title) return todoForm.title.focus();
-    const todos = storage.get(todoKey, []);
-    todos.unshift({ id: crypto.randomUUID(), title, due: todoForm.due.value || null, done: false });
-    storage.set(todoKey, todos.slice(0, 100));
+    const due = todoForm.due.value || null;
     todoForm.reset();
     dueLabel();
     showDue(false);
-    renderTodos();
+    addTodo({ title, due }).catch(todoError);
     todosEl.firstElementChild?.classList.add('is-new');
     todoForm.title.focus();
   });
   on(todosEl, 'click', '[data-toggle],[data-remove]', (_e, btn) => {
-    let todos = storage.get(todoKey, []);
     if (btn.dataset.toggle) {
-      const wasDone = todos.find(x => x.id === btn.dataset.toggle)?.done;
-      todos = todos.map(x => (x.id === btn.dataset.toggle ? { ...x, done: !x.done } : x));
-      if (!wasDone) navigator.vibrate?.(12);
-    } else {
-      const index = todos.findIndex(x => x.id === btn.dataset.remove);
-      const [removed] = todos.splice(index, 1);
-      if (removed) {
-        toast(t('home.todoRemoved'), {
-          timeout: 5000,
-          action: { label: t('common.undo'), onClick: () => {
-            const list = storage.get(todoKey, []);
-            if (list.some(x => x.id === removed.id)) return;
-            list.splice(Math.min(index, list.length), 0, removed);
-            storage.set(todoKey, list);
-            renderTodos();
-          } },
-        });
-      }
+      toggleTodo(btn.dataset.toggle).then(done => { if (done) navigator.vibrate?.(12); }).catch(todoError);
+      return;
     }
-    todos.sort((a, b) => a.done - b.done);
-    storage.set(todoKey, todos);
-    renderTodos();
+    removeTodo(btn.dataset.remove).then(removed => {
+      if (!removed) return;
+      toast(t('home.todoRemoved'), {
+        timeout: 5000,
+        action: { label: t('common.undo'), onClick: () => restoreTodo(removed).catch(todoError) },
+      });
+    }).catch(todoError);
   });
 
   /* ---- Schedule: summary, next class, today ---- */
@@ -266,5 +264,5 @@ export default function homeView({ container }) {
     }
   })();
 
-  return { destroy: () => clearInterval(tick) };
+  return { destroy: () => { clearInterval(tick); offTodos(); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('online', refreshTodos); } };
 }

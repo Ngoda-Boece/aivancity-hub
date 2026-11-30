@@ -204,6 +204,32 @@ test('display name: validated, saved, and visible without signing in again', asy
   assert.equal((await call('PUT', '/me/profile', { name: 'X Y' }, { 'Content-Type': 'application/json' })).status, 403);
 });
 
+test('to-dos: same list everywhere, per-task changes, retries never duplicate', async () => {
+  const list = async () => (await (await call('GET', '/me/todos')).json()).todos;
+  assert.deepEqual(await list(), []);
+  assert.equal((await call('POST', '/me/todos', { id: 'bad id!', title: 'x' })).status, 400);
+  assert.equal((await call('POST', '/me/todos', { id: 'todo-0001', title: '' })).status, 400);
+  assert.equal((await call('POST', '/me/todos', { id: 'todo-0001', title: 'Réviser', due: '2026-13-45' })).status, 400);
+  assert.equal((await call('POST', '/me/todos', { id: 'todo-0001', title: 'Réviser MLOps', due: '2026-12-05' })).status, 201);
+  // Same id again (network retry): no duplicate.
+  await call('POST', '/me/todos', { id: 'todo-0001', title: 'Réviser MLOps' });
+  // Import of tasks a browser kept locally.
+  await call('POST', '/me/todos', { items: [{ id: 'todo-0002', title: 'Rendre le TP' }, { id: 'todo-0001', title: 'dup' }] });
+  let todos = await list();
+  assert.equal(todos.length, 2);
+  assert.equal(todos.find(x => x.id === 'todo-0001').due, '2026-12-05');
+  const r = await call('PATCH', '/me/todos/todo-0002', { done: true });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).todo.done, true);
+  todos = await list();
+  assert.equal(todos.at(-1).id, 'todo-0002', 'finished tasks come last');
+  assert.equal((await call('PATCH', '/me/todos/nope-0000', { done: true })).status, 404);
+  assert.equal((await call('DELETE', '/me/todos/todo-0001')).status, 204);
+  assert.equal((await list()).length, 1);
+  // CSRF header required for writes.
+  assert.equal((await call('DELETE', '/me/todos/todo-0002', undefined, {})).status, 403);
+});
+
 test('logout clears the session', async () => {
   await call('POST', '/auth/logout');
   cookie = '';

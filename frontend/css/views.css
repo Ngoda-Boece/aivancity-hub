@@ -462,3 +462,22 @@
   .todo.done .todo-box, .todo.is-new, .net-banner { animation: none; }
   .ptr.is-loading .ptr-icon { animation: none; }
 }
+
+/* ---------- First-launch guide + task sync (2026-11-30) ---------- */
+.modal.welcome { width: min(460px, calc(100vw - 24px)); }
+.welcome-dots { display: flex; gap: 6px; margin-bottom: 14px; }
+.welcome-dots i { width: 24px; height: 4px; border-radius: 2px; background: var(--line); transition: background var(--dur) var(--ease); }
+.welcome-dots i.on { background: var(--accent); }
+.welcome-step { animation: px-in var(--dur-slow) var(--ease); }
+.welcome-title { font-size: var(--fs-2xl, 1.6rem); line-height: 1.15; margin-bottom: 8px; outline: none; }
+.welcome-step > .muted { margin-bottom: 16px; }
+.welcome-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.welcome-list li { display: flex; gap: 12px; align-items: flex-start; line-height: 1.45; }
+.welcome-list svg { width: 22px; height: 22px; flex: none; color: var(--accent); }
+.welcome-ok { display: flex; gap: 8px; align-items: center; font-weight: var(--fw-semibold); color: var(--ok-ink, var(--ok)); }
+.welcome-ok svg { width: 18px; height: 18px; }
+.welcome .modal-foot { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.welcome-skip { margin-right: auto; }
+.todo-sync { display: flex; gap: 6px; align-items: center; margin-top: 8px; font-size: var(--fs-xs); }
+.todo-sync svg { width: 14px; height: 14px; flex: none; }
+@media (prefers-reduced-motion: reduce) { .welcome-step { animation: none; } }
