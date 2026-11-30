@@ -634,3 +634,19 @@
   .setup-step .row-main { flex: 1 1 calc(100% - 46px); }
   .setup-step > .btn, .setup-step > .badge { margin-left: 46px; }
 }
+
+/* ---------- Vague 2 · L1 (validé le 30/11) ---------- */
+/* 1.1 Alert-like dialogs are centred on phones (other sheets stay at the bottom);
+   the page behind cannot scroll while any dialog is open (showModal already makes it inert). */
+@media (max-width: 640px) {
+  dialog.modal.welcome, dialog.modal.whatsnew, dialog.modal.is-center {
+    width: calc(100vw - 32px); max-width: 480px; margin: auto; border-radius: var(--radius-lg); max-height: 86dvh;
+  }
+}
+html:has(dialog[open]) { overflow: hidden; }
+/* 1.8 Grades and courses scroll inside their card, the page stays short. */
+[data-grades] > .rows, [data-courses] > .rows { max-height: 460px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+/* 1.10 No decorative dash before the overlines. */
+.eyebrow .dot { display: none; }
+/* 1.7 Calendar choice in the course detail. */
+.cal-links { display: flex; gap: 8px; flex-wrap: wrap; }

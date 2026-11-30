@@ -11,6 +11,19 @@ import { api } from '../core/api.js';
 import * as f from '../core/format.js';
 import { demoBadge, sourceBadge, skeletonRows, emptyState, errorState, pointsLevel } from '../components/bits.js';
 
+/** Which short greeting fits now (Paris time of the device). */
+function greetMoment(d) {
+  const h = d.getHours();
+  const day = d.getDay(); // 0 = Sunday
+  if (h < 5 || h >= 23) return 'night';
+  if (h < 8) return 'early';
+  if (day === 0 || day === 6) return h >= 9 && h < 20 ? 'weekend' : (h >= 18 ? 'evening' : 'morning');
+  if (h < 12) return day === 1 ? 'monday' : 'morning';
+  if (h < 14) return 'lunch';
+  if (h < 18) return day === 5 ? 'friday' : 'afternoon';
+  return 'evening';
+}
+
 export default function homeView({ container }) {
   const firstName = state.user.name.split(' ')[0];
   const now = new Date();
@@ -21,7 +34,7 @@ export default function homeView({ container }) {
     <div class="bento">
       <section class="card hero-card b-8">
         <span class="eyebrow"><span class="dot"></span>${f.fullDate(now)}</span>
-        <h1 class="hero-title">${t(f.greetingKey(now))}, ${firstName}.</h1>
+        <h1 class="hero-title">${t(`home.greets.${greetMoment(now)}`, { name: firstName })}</h1>
         <p class="hero-summary" data-summary><span class="skeleton" style="display:inline-block;width:260px"></span></p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#/assistant">${icon('sparkles')}${t('home.askAi')}</a>

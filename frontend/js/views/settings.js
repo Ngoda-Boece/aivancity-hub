@@ -70,6 +70,7 @@ export default function settingsView({ container, anchor }) {
 
       <section class="card">
         <div class="card-head"><h2>${t('settings.prefs')}</h2></div>
+        <p class="muted" style="margin-bottom:8px">${t('settings.prefsLede')}</p>
         <div class="setting-row">
           <div><b>${t('settings.language')}</b><small>${t('settings.languageHint')}</small></div>
           <div class="segmented">
@@ -143,6 +144,7 @@ export default function settingsView({ container, anchor }) {
 
       <section class="card">
         <div class="card-head"><h2>${t('settings.data')}</h2></div>
+        <p class="muted" style="margin-bottom:8px">${t('settings.dataLede')}</p>
         <div class="setting-row">
           <div><b>${t('settings.clear')}</b><small>${t('settings.clearHint')}</small></div>
           <button class="btn btn-danger" data-clear>${icon('trash')}${t('settings.clearBtn')}</button>

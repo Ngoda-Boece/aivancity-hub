@@ -269,6 +269,7 @@ export default function reviseView({ container, query }) {
         <textarea class="input" id="rev-note" rows="3" maxlength="1000" placeholder="${t('revise.reportPh')}"></textarea></div>`,
       footer: html`<button class="btn" data-close>${t('common.cancel')}</button><button class="btn btn-primary" data-send>${t('revise.reportSend')}</button>`,
       onMount: (dialog, close) => {
+        dialog.classList.add('is-center');
         dialog.querySelector('#rev-note').focus();
         dialog.querySelector('[data-send]').addEventListener('click', async e => {
           e.currentTarget.disabled = true;

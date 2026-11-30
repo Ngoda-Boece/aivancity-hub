@@ -42,6 +42,7 @@ export function confirmDialog({ title, message, confirmLabel, danger = false }) 
         <button class="btn" data-close>${t('common.cancel')}</button>
         <button class="btn ${danger ? 'btn-accent' : 'btn-primary'}" data-ok>${confirmLabel || t('common.confirm')}</button>`,
       onMount(dialog, close) {
+        dialog.classList.add('is-center');
         dialog.querySelector('[data-ok]').addEventListener('click', () => { answered = true; resolve(true); close(); });
         dialog.querySelector('[data-ok]').focus();
       },

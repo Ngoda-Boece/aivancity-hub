@@ -30,7 +30,7 @@ const WEEK_TEMPLATE = [
   [1, '14:00', '15:30', 'Data Engineering', '115 · Spark / Python', 'Prof. Dupont'],
   [2, '10:00', '12:00', 'Bases de données avancées', '113 · Keras / Prolog', 'Prof. Johnson'],
   [2, '13:30', '15:00', 'Statistiques pour le ML', '103 · Synapse', 'Prof. Bernard'],
-  [3, '09:00', '12:00', 'Deep Learning — TP', '105 · Cortex', 'Prof. Martin'],
+  [3, '09:00', '12:00', 'Deep Learning : TP', '105 · Cortex', 'Prof. Martin'],
   [4, '11:00', '13:00', 'Éthique & régulation de l’IA', '101 · Singularity', 'Prof. Dubois'],
   [4, '14:00', '16:00', 'Projet de groupe', '107 · AI Clinic', 'Équipe projet'],
   [5, '09:30', '11:30', 'MLOps', '114 · Hadoop / Scala', 'Prof. Chen'],
@@ -68,11 +68,11 @@ function demoAcademics() {
       { code: 'OPS-320', title: 'MLOps', progress: 45 },
     ],
     grades: [
-      { course: 'Machine Learning', item: 'Projet 2 — Classification', score: 16.5, outOf: 20, coef: 2, date: iso(-6) },
-      { course: 'Deep Learning', item: 'Quiz CNN', score: 14, outOf: 20, coef: 1, date: iso(-11) },
-      { course: 'Data Engineering', item: 'Partiel', score: 15.5, outOf: 20, coef: 3, date: iso(-18) },
-      { course: 'Éthique & régulation de l’IA', item: 'Dissertation', score: 17, outOf: 20, coef: 2, date: iso(-25) },
-      { course: 'Bases de données avancées', item: 'TP noté', score: 12.5, outOf: 20, coef: 1, date: iso(-30) },
+      { course: 'Machine Learning', item: 'Projet 2 : Classification', score: 18.5, outOf: 20, coef: 2, date: iso(-6) },
+      { course: 'Deep Learning', item: 'Quiz CNN', score: 15, outOf: 20, coef: 1, date: iso(-11) },
+      { course: 'Data Engineering', item: 'Partiel', score: 16.25, outOf: 20, coef: 3, date: iso(-18) },
+      { course: 'Éthique & régulation de l’IA', item: 'Dissertation', score: 19, outOf: 20, coef: 2, date: iso(-25) },
+      { course: 'Bases de données avancées', item: 'TP noté', score: 13.5, outOf: 20, coef: 1, date: iso(-30) },
     ],
     attendance: {
       rate: 94, present: 47, absent: 3,
@@ -105,7 +105,7 @@ function demoEvents() {
 }
 
 const DEMO_ANNOUNCEMENTS = [
-  { id: 'a1', title: { fr: 'Bienvenue sur Aivancity Hub', en: 'Welcome to Aivancity Hub' }, body: { fr: 'Connectez votre agenda (Paramètres) pour remplacer les données de démonstration par votre vrai emploi du temps.', en: 'Connect your calendar (Settings) to replace demo data with your real timetable.' } },
+  { id: 'a1', title: { fr: 'Bienvenue sur Aivancity Hub', en: 'Welcome to Aivancity Hub' }, body: { fr: 'Connecte ton agenda (Paramètres) pour remplacer les données de démonstration par ton vrai emploi du temps.', en: 'Connect your calendar (Settings) to replace demo data with your real timetable.' } },
 ];
 
 module.exports = { demoSchedule, demoAcademics, demoEvents, DEMO_ANNOUNCEMENTS };

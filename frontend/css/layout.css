@@ -132,23 +132,23 @@
   .topbar-title { display: none; }
   .search-trigger { min-width: 0; width: var(--control-h); padding: 0; justify-content: center; }
   .search-trigger span, .search-trigger kbd { display: none; }
-  .content { padding: var(--sp-5) var(--sp-4) calc(96px + env(safe-area-inset-bottom)); }
+  .content { padding: var(--sp-5) var(--sp-4) calc(108px + env(safe-area-inset-bottom)); }
   .page-head { margin-bottom: var(--sp-5); padding-bottom: var(--sp-4); }
 
   .dock {
     position: fixed; z-index: 40; left: 0; right: 0; bottom: 0;
     display: flex; justify-content: space-around;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
     background: var(--surface); border-top: 1px solid var(--line);
   }
   .dock a, .dock button {
     position: relative; flex: 1; max-width: 88px;
     display: flex; flex-direction: column; align-items: center; gap: 3px;
-    padding: 8px 0 4px; border: 0; border-radius: var(--radius);
+    min-height: 56px; padding: 9px 0 5px; border: 0; border-radius: var(--radius);
     background: none; color: var(--muted);
-    text-decoration: none; font-size: 11px; font-weight: var(--fw-semibold);
+    text-decoration: none; font-size: 12px; font-weight: var(--fw-semibold);
   }
-  .dock svg { width: 21px; height: 21px; }
+  .dock svg[stroke="currentColor"] { width: 26px; height: 26px; }
   .dock [aria-current="page"] { color: var(--ink); }
   .dock [aria-current="page"] svg { color: var(--accent); }
   .dock [aria-current="page"]::before {

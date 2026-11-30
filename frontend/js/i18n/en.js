@@ -38,9 +38,16 @@ export default {
     invite: 'Invitation code', inviteHint: 'Closed beta: only needed when creating the account.',
     privacy: 'Pick a password just for the Hub, not your school account password. It is stored hashed (scrypt), never in plain text.',
     noMethod: 'No sign-in method is enabled. Contact the Hub administrator.',
-    footer: '© Aivancity Hub — student project, unofficial.',
+    footer: '© Aivancity Hub · student project, unofficial.',
   },
   home: {
+    greets: {
+      night: ({ name }) => `Night owl, ${name}?`, early: ({ name }) => `Early bird, ${name}.`,
+      monday: ({ name }) => `Monday. Courage, ${name}.`, morning: ({ name }) => `Coffee first, ${name}.`,
+      lunch: ({ name }) => `Lunch break, ${name}?`, friday: ({ name }) => `Almost the weekend, ${name}.`,
+      afternoon: ({ name }) => `One more push, ${name}.`, evening: ({ name }) => `Evening thoughts, ${name}.`,
+      weekend: ({ name }) => `Studious weekend, ${name}?`,
+    },
     greet: { night: 'Good night', morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening' },
     summary: ({ n }) => `${n} class${n === 1 ? '' : 'es'} today,`,
     summaryLeft: ({ n }) => `${n} still to come.`,
@@ -60,7 +67,7 @@ export default {
     count: ({ n }) => `${n} slot${s(n)}`,
     demoTitle: 'Demo timetable.', demoBody: ' Add your calendar’s iCal link (Outlook, Aimara, Google) to show your real schedule.',
     connect: 'Connect my calendar', emptyTitle: 'Empty week', emptyBody: 'No classes or events in this period.',
-    allDay: 'All day', location: 'Location', addToCalendar: 'Add to my calendar',
+    allDay: 'All day', location: 'Location', addGoogle: 'Google Calendar', addOutlook: 'Outlook',
   },
   assistant: {
     eyebrow: 'AI assistants', lede: 'Six specialised assistants for student life, studies and career.',
@@ -158,7 +165,7 @@ export default {
   settings: {
     nameLabel: 'Display name', nameHint: 'Used on the home page and by the assistants. Saved automatically.', nameSaved: 'Name saved',
     eyebrow: 'Account', logout: 'Sign out',
-    providerMs: 'Verified Microsoft account', providerLocal: 'Hub account (email + password)',
+    providerMs: 'Verified Microsoft account', providerLocal: 'Hub account',
     password: 'Password', passwordLede: 'Changing your password signs out your other devices.',
     passwordCurrent: 'Current password', passwordNext: 'New password (at least 8 characters)',
     passwordSave: 'Change password', passwordSaved: 'Password changed.',
@@ -176,7 +183,8 @@ export default {
     syncNow: 'Sync now', syncStarted: 'Sync started: confirm sign-in in the window if asked.', syncDone: 'Data synced.',
     syncStatus: { idle: 'Never run', running: 'Running…', done: 'Up to date', failed: 'Failed', empty: 'No data' },
     services: 'Connected services', servicesLede: 'What the Hub administrator enabled on this server.', on: 'On', off: 'Off',
-    notif: 'Notifications', notifLede: 'Class reminders, morning summary, deadlines and timetable changes, on this device.',
+    notif: 'Notifications', notifLede: 'A reminder before each class (at the time you choose), the morning summary at 7 am, the day before and 3 hours before a deadline, timetable changes and the revision reminder. Turn on per device.',
+    prefsLede: 'These settings apply to this device.', dataLede: 'What this browser keeps. Your account, tasks and revisions stay on the server.',
     notifEnable: 'Enable on this device', notifDisable: 'Disable on this device', notifTest: 'Send a test',
     notifOn: 'Enabled on this device', notifOff: 'Disabled on this device', notifTestSent: 'Notification sent.',
     notifDenied: 'Notifications are blocked for this site: allow them in your browser settings.',
@@ -193,7 +201,7 @@ export default {
     capHint: {
       push: 'Reminders on phone and computer',
       ai: 'Through ai-gateway (closed beta)', outlook: 'Through Microsoft sign-in', emailDelivery: 'Otherwise a draft in your mail app',
-      aipoints: 'Published Google Sheet', schoolCalendar: 'Shared ICS feed', scraping: 'Blackboard and Aimara (local use only)',
+      aipoints: 'Published Google Sheet', schoolCalendar: 'Shared ICS feed', scraping: 'Blackboard and Aimara, from your computer, with the Hub running locally',
     },
     data: 'Data in this browser', clear: 'Clear my local data', clearHint: 'Conversations, tasks, simulator and saved offers.',
     clearBtn: 'Clear', clearConfirm: 'All your data stored in this browser will be deleted. Continue?', cleared: 'Local data cleared.',
@@ -263,8 +271,8 @@ export default {
   setup: {
     title: 'Get started', lede: 'Four settings to do once. The first two are per device.',
     hide: 'Hide', doneBadge: 'Done', progressAria: ({ n, total }) => `${n} of ${total} steps done`,
-    schoolTitle: 'Services managed by the school', schoolLede: 'They are turned on by the school or the Hub administrator: nothing for you to do.',
-    notYet: 'Not enabled yet', localOnly: 'Computer only',
+    schoolTitle: 'Services managed by the school', schoolLede: 'Outlook, email sending, AI Points and the shared calendar are turned on by the school or the Hub administrator. Local sync runs from your computer.',
+    notYet: 'Up to the school', localOnly: 'On your PC',
     steps: {
       install: { title: 'Install the app', hint: 'One-tap access from your home screen, and notifications on iPhone.', done: 'Installed on this device.', cta: 'Install' },
       notifs: { title: 'Turn on notifications', hint: 'Class reminders, deadlines and revision reminder.', done: 'On for this device.', cta: 'Turn on' },

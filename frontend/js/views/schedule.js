@@ -10,14 +10,18 @@ const START_H = 8;
 const END_H = 20;
 const HOUR_PX = 56;
 
-function icsFor(e) {
-  const stamp = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const esc = s => String(s || '').replace(/[\\,;]/g, m => `\\${m}`).replace(/\n/g, '\\n');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Aivancity Hub//FR', 'BEGIN:VEVENT',
-    `UID:${esc(e.id)}@aivancity-hub`, `DTSTAMP:${stamp(Date.now())}`, `DTSTART:${stamp(e.start)}`, `DTEND:${stamp(e.end)}`,
-    `SUMMARY:${esc(e.title)}`, `LOCATION:${esc(e.room || e.location)}`, `DESCRIPTION:${esc(e.description)}`,
-    'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-}
+/** Opens the student's own online calendar with the course pre-filled: no file to download. */
+const utc = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const googleCalendarUrl = e => `https://calendar.google.com/calendar/render?${new URLSearchParams({
+  action: 'TEMPLATE', text: e.title, dates: `${utc(e.start)}/${utc(e.end)}`,
+  location: e.room || e.location || '', details: e.description || '',
+})}`;
+// Outlook on the web; spaces as %20 (Outlook mangles "+").
+const outlookCalendarUrl = e => `https://outlook.office.com/calendar/deeplink/compose?${new URLSearchParams({
+  path: '/calendar/action/compose', rru: 'addevent', subject: e.title,
+  startdt: new Date(e.start).toISOString(), enddt: new Date(e.end).toISOString(),
+  location: e.room || e.location || '', body: e.description || '',
+}).toString().replace(/\+/g, '%20')}`;
 
 function showEvent(e) {
   openModal({
@@ -28,14 +32,7 @@ function showEvent(e) {
         ${e.room || e.location ? html`<div class="row"><div class="tile-icon">${icon('pin')}</div><div class="row-main"><div class="row-title">${e.room || e.location}</div><div class="row-sub">${t('schedule.location')}</div></div></div>` : ''}
         ${e.description ? html`<div class="row"><div class="tile-icon">${icon('info')}</div><div class="row-main" style="white-space:pre-line">${e.description}</div></div>` : ''}
       </div>`,
-    footer: html`<button class="btn" data-ics>${icon('calendar')}${t('schedule.addToCalendar')}</button><button class="btn btn-primary" data-close>${t('common.close')}</button>`,
-    onMount(dialog) {
-      $('[data-ics]', dialog).addEventListener('click', () => {
-        const url = URL.createObjectURL(new Blob([icsFor(e)], { type: 'text/calendar' }));
-        Object.assign(document.createElement('a'), { href: url, download: `${e.title.replace(/[^\w-]+/g, '_').slice(0, 40)}.ics` }).click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      });
-    },
+    footer: html`<div class="cal-links"><a class="btn" href="${googleCalendarUrl(e)}" target="_blank" rel="noopener">${icon('calendar')}${t('schedule.addGoogle')}</a><a class="btn" href="${outlookCalendarUrl(e)}" target="_blank" rel="noopener">${icon('mail')}${t('schedule.addOutlook')}</a></div><button class="btn btn-primary" data-close>${t('common.close')}</button>`,
   });
 }
 
