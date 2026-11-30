@@ -1,5 +1,5 @@
 /* Aivancity Hub — service worker: offline shell, push notifications. */
-const VERSION = 'hub-v11';
+const VERSION = 'hub-v12';
 // '/index.html' is not listed: the host redirects it to '/', and a redirected
 // response cannot answer a navigation (the browser would show its error page offline).
 const SHELL = [
@@ -72,6 +72,8 @@ self.addEventListener('notificationclick', event => {
   event.notification.close();
   const url = event.notification.data?.url || '/';
   event.waitUntil((async () => {
+    // External page (e.g. Edusign): open it directly.
+    if (new URL(url, location.origin).origin !== location.origin) { await self.clients.openWindow(url); return; }
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const w of wins) {
       if (new URL(w.url).origin === location.origin) {

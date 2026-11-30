@@ -118,6 +118,18 @@ export default {
     ground: 'RDC', floor: ({ n }) => `${n}${n === 1 ? 'er' : 'e'} étage`,
     map: 'Plan du campus', mapAlt: 'Plan des salles du campus Aivancity', mapOpen: 'Ouvrir le plan en grand', directions: 'Itinéraire',
     services: 'Services en ligne', contacts: 'Contacts utiles', searchContact: 'Rechercher un contact…', write: 'Écrire', call: ({ tel }) => `Appeler le ${tel}`,
+    alarm: {
+      title: 'En cas d’alarme',
+      steps: [
+        'Repère dès maintenant les consignes de sécurité et les plans d’évacuation affichés dans l’école.',
+        'Quand l’alarme sonne : arrête toute activité et suis calmement les consignes du représentant de l’école ou des secours.',
+        'Les issues de secours servent aux alertes incendie : emprunte-les uniquement dans ce cas.',
+        'Témoin d’un début d’incendie ? Appelle les secours : 18 (pompiers) ou 112.',
+        'Point de rassemblement : il n’est pas précisé dans les documents de l’école, suis les indications sur place.',
+      ],
+      call18: 'Pompiers : 18', call112: 'Urgences : 112',
+      source: 'D’après le règlement intérieur 2025 et la charte campus d’Aivancity.',
+    },
     status: { sent: 'Envoyée', draft: 'Brouillon' },
     cancelTitle: 'Annuler la réservation ?', cancelBody: 'Elle sera retirée de ta liste. Si la demande a déjà été envoyée, préviens aussi l’administration.',
     cancelOk: 'Annuler la réservation', cancelled: 'Réservation annulée.',
@@ -334,13 +346,13 @@ export default {
     },
   },
   whatsnew: {
-    title: 'Quoi de neuf', lede: 'Depuis ta dernière visite :', ok: 'C’est noté', cta: 'Voir mes cours', ctaHref: '#/courses',
+    title: 'Quoi de neuf', lede: 'Depuis ta dernière visite :', ok: 'C’est noté', cta: 'Voir Campus', ctaHref: '#/campus',
     items: [
-      { icon: 'folder', title: 'Onglet Cours', body: 'Le cours du moment avec sa fiche et ses documents, puis tous tes carnets et ta progression.' },
-      { icon: 'book', title: 'Documents dans l’app', body: 'Les PDF de tes cours s’ouvrent directement dans le Hub, même sur téléphone.' },
-      { icon: 'pen', title: 'Signe ta présence', body: 'Un rappel Edusign au début de chaque cours (réglable dans Paramètres › Notifications).' },
-      { icon: 'download', title: 'Synchro depuis ton PC', body: 'Paramètres › Synchro depuis ton PC : tes documents arrivent dans le Hub, les nouveaux seulement.' },
-      { icon: 'mail', title: 'Écrire à l’intervenant', body: 'Un brouillon Outlook pré-rempli depuis le cours. Rien n’est envoyé sans toi.' },
+      { icon: 'map', title: 'Campus réorganisé', body: 'Les services en ligne d’abord, puis les contacts, le plan, et les salles en bas.' },
+      { icon: 'pen', title: 'Edusign en un geste', body: 'Dans les services, et le rappel « Signe ta présence » ouvre directement Edusign.' },
+      { icon: 'trophy', title: 'COSS', body: 'Ton espace compétences (badges, retours) est dans les services.' },
+      { icon: 'bell', title: 'En cas d’alarme', body: 'Les consignes de l’école et les numéros d’urgence, à côté du plan.' },
     ],
   },
+
 };

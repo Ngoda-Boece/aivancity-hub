@@ -91,12 +91,56 @@ export default function campusView({ container, query }) {
       <div class="actions"><button class="btn btn-primary" data-book-any>${icon('door')}${t('campus.book.title')}</button></div>
     </header>
 
-    <section class="card" style="margin-bottom:16px">
+    <section class="card" id="services">
+      <div class="card-head"><h2>${t('campus.services')}</h2></div>
+      <div class="rows services-grid">${links.map(l => html`
+        <a class="row" href="${safeUrl(l.url)}" target="_blank" rel="noopener">
+          <div class="tile-icon">${icon({ blackboard: 'book', edusign: 'pen', aimara: 'calendar', library: 'library', print: 'printer', outlook: 'mail', teams: 'users', coss: 'trophy' }[l.id] || 'external')}</div>
+          <div class="row-main"><div class="row-title">${pick(l.name)}</div><div class="row-sub">${pick(l.desc)}</div></div>
+          ${icon('arrowUpRight')}
+        </a>`)}</div>
+    </section>
+
+    <section class="card" style="margin-top:16px" id="contacts">
+      <div class="card-head"><h2>${t('campus.contacts')}</h2>
+        <input class="input" style="max-width:260px;margin-left:auto" type="search" data-contact-search placeholder="${t('campus.searchContact')}" aria-label="${t('campus.searchContact')}"></div>
+      <div class="contact-grid">${contacts.map(c => html`
+        <div class="contact ${c.tel ? 'contact-urgent' : ''}" data-search="${`${pick(c.name)} ${pick(c.role)} ${c.email || c.tel}`.toLowerCase()}">
+          <div><b>${pick(c.name)}</b><small>${pick(c.role)}</small>${c.email ? html`<span class="mono contact-mail">${c.email}</span>` : ''}</div>
+          <div class="contact-actions">
+            ${c.tel ? html`<a class="btn btn-sm btn-primary" href="tel:${c.tel}">${icon('phone')}${t('campus.call', { tel: c.tel })}</a>` : html`
+            <button class="btn btn-ghost icon-btn btn-sm" data-copy="${c.email}" aria-label="${t('common.copy')}">${icon('copy')}</button>
+            <a class="btn btn-sm" href="mailto:${c.email}">${icon('mail')}${t('campus.write')}</a>`}
+          </div>
+        </div>`)}</div>
+    </section>
+
+    <div class="grid grid-2" style="margin-top:16px">
+      <section class="card" id="map">
+        <div class="card-head"><h2>${t('campus.map')}</h2><a class="more" href="${campus.mapsUrl}" target="_blank" rel="noopener">${t('campus.directions')} ${icon('external')}</a></div>
+        <a class="map-frame" href="assets/map.jpeg" target="_blank" rel="noopener" title="${t('campus.mapOpen')}">
+          <img src="assets/map.jpeg" alt="${t('campus.mapAlt')}" loading="lazy">
+        </a>
+        <p class="muted" style="margin-top:12px;display:flex;gap:8px;align-items:center">${icon('pin')}${campus.address}</p>
+      </section>
+
+      <section class="card alarm-card" id="alarme" aria-labelledby="alarm-title">
+        <div class="card-head"><h2 id="alarm-title">${icon('bell')}${t('campus.alarm.title')}</h2></div>
+        <ol class="alarm-steps">${t('campus.alarm.steps').map(st => html`<li>${st}</li>`)}</ol>
+        <div class="alarm-calls">
+          <a class="btn btn-primary" href="tel:18">${icon('phone')}${t('campus.alarm.call18')}</a>
+          <a class="btn" href="tel:112">${icon('phone')}${t('campus.alarm.call112')}</a>
+        </div>
+        <p class="faint alarm-source">${t('campus.alarm.source')}</p>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:16px" id="reservations">
       <div class="card-head"><h2>${t('campus.myBookings')}</h2></div>
       <div data-bookings>${skeletonRows(1)}</div>
     </section>
 
-    <section class="card" style="margin-bottom:16px">
+    <section class="card" style="margin-top:16px" id="salles">
       <div class="card-head rooms-head">
         <h2>${t('campus.rooms')}</h2>
         <div class="rooms-filters">
@@ -117,40 +161,6 @@ export default function campusView({ container, query }) {
           </button>`)}
       </div>
       <p class="empty-filter muted" hidden>${t('campus.noRoom')}</p>
-    </section>
-
-    <div class="grid grid-2">
-      <section class="card" id="map">
-        <div class="card-head"><h2>${t('campus.map')}</h2><a class="more" href="${campus.mapsUrl}" target="_blank" rel="noopener">${t('campus.directions')} ${icon('external')}</a></div>
-        <a class="map-frame" href="assets/map.jpeg" target="_blank" rel="noopener" title="${t('campus.mapOpen')}">
-          <img src="assets/map.jpeg" alt="${t('campus.mapAlt')}" loading="lazy">
-        </a>
-        <p class="muted" style="margin-top:12px;display:flex;gap:8px;align-items:center">${icon('pin')}${campus.address}</p>
-      </section>
-
-      <section class="card" id="services">
-        <div class="card-head"><h2>${t('campus.services')}</h2></div>
-        <div class="rows">${links.map(l => html`
-          <a class="row" href="${safeUrl(l.url)}" target="_blank" rel="noopener">
-            <div class="tile-icon">${icon({ blackboard: 'book', aimara: 'calendar', library: 'library', print: 'printer', outlook: 'mail', teams: 'users' }[l.id] || 'external')}</div>
-            <div class="row-main"><div class="row-title">${pick(l.name)}</div><div class="row-sub">${pick(l.desc)}</div></div>
-            ${icon('arrowUpRight')}
-          </a>`)}</div>
-      </section>
-    </div>
-
-    <section class="card" style="margin-top:16px" id="contacts">
-      <div class="card-head"><h2>${t('campus.contacts')}</h2>
-        <input class="input" style="max-width:260px;margin-left:auto" type="search" data-contact-search placeholder="${t('campus.searchContact')}" aria-label="${t('campus.searchContact')}"></div>
-      <div class="contact-grid">${contacts.map(c => html`
-        <div class="contact ${c.tel ? 'contact-urgent' : ''}" data-search="${`${pick(c.name)} ${pick(c.role)} ${c.email || c.tel}`.toLowerCase()}">
-          <div><b>${pick(c.name)}</b><small>${pick(c.role)}</small>${c.email ? html`<span class="mono contact-mail">${c.email}</span>` : ''}</div>
-          <div class="contact-actions">
-            ${c.tel ? html`<a class="btn btn-sm btn-primary" href="tel:${c.tel}">${icon('phone')}${t('campus.call', { tel: c.tel })}</a>` : html`
-            <button class="btn btn-ghost icon-btn btn-sm" data-copy="${c.email}" aria-label="${t('common.copy')}">${icon('copy')}</button>
-            <a class="btn btn-sm" href="mailto:${c.email}">${icon('mail')}${t('campus.write')}</a>`}
-          </div>
-        </div>`)}</div>
     </section>`);
 
   /* Bookings list */

@@ -104,7 +104,7 @@ module.exports = {
   bookingRecipient: env.BOOKING_RECIPIENT || 'assim.ahmed@aivancity.education',
   bdeEmail: env.BDE_EMAIL || 'bde@aivancity.ai',
   // Student sign-in page of Edusign, if the school gives one (otherwise: the Edusign app / projected QR code).
-  edusignUrl: /^https:\/\//.test(env.EDUSIGN_URL || '') ? env.EDUSIGN_URL : '',
+  edusignUrl: /^https:\/\//.test(env.EDUSIGN_URL || '') ? env.EDUSIGN_URL : 'https://edusign.app/student/login',
   aipointsCsvUrl: env.AIPOINTS_SHEET_CSV_URL || '',
   scheduleIcsUrl: env.SCHEDULE_ICS_URL || '',
   icsAllowedHosts: list(env.ICS_ALLOWED_HOSTS),

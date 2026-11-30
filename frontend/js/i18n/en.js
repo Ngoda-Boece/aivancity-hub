@@ -118,6 +118,18 @@ export default {
     ground: 'Ground floor', floor: ({ n }) => `${ord(n)} floor`,
     map: 'Campus map', mapAlt: 'Map of Aivancity campus rooms', mapOpen: 'Open full-size map', directions: 'Directions',
     services: 'Online services', contacts: 'Useful contacts', searchContact: 'Search a contact…', write: 'Email', call: ({ tel }) => `Call ${tel}`,
+    alarm: {
+      title: 'If the alarm sounds',
+      steps: [
+        'Find the safety instructions and evacuation plans posted in the school now.',
+        'When the alarm sounds: stop everything and calmly follow the school representative or the emergency services.',
+        'Emergency exits are for fire alerts: use them only then.',
+        'You see a fire starting? Call the emergency services: 18 (fire brigade) or 112.',
+        'Assembly point: not stated in the school documents, follow the instructions on site.',
+      ],
+      call18: 'Fire brigade: 18', call112: 'Emergency: 112',
+      source: 'From Aivancity’s 2025 internal rules and campus charter.',
+    },
     status: { sent: 'Sent', draft: 'Draft' },
     cancelTitle: 'Cancel this booking?', cancelBody: 'It will be removed from your list. If the request was already sent, let the administration know too.',
     cancelOk: 'Cancel booking', cancelled: 'Booking cancelled.',
@@ -334,13 +346,13 @@ export default {
     },
   },
   whatsnew: {
-    title: 'What’s new', lede: 'Since your last visit:', ok: 'Got it', cta: 'See my courses', ctaHref: '#/courses',
+    title: 'What’s new', lede: 'Since your last visit:', ok: 'Got it', cta: 'See Campus', ctaHref: '#/campus',
     items: [
-      { icon: 'folder', title: 'Courses tab', body: 'The current class with its notes and documents, then all your notebooks and progress.' },
-      { icon: 'book', title: 'Documents in the app', body: 'Your course PDFs open right in the Hub, even on your phone.' },
-      { icon: 'pen', title: 'Sign your attendance', body: 'An Edusign reminder when each class starts (Settings › Notifications).' },
-      { icon: 'download', title: 'Sync from your PC', body: 'Settings › Sync from your PC: your documents reach the Hub, new ones only.' },
-      { icon: 'mail', title: 'Write to the teacher', body: 'A prefilled Outlook draft from the class. Nothing is sent without you.' },
+      { icon: 'map', title: 'Campus reorganised', body: 'Online services first, then contacts, the map, and rooms at the bottom.' },
+      { icon: 'pen', title: 'Edusign in one tap', body: 'In the services, and the “Sign your attendance” reminder opens Edusign directly.' },
+      { icon: 'trophy', title: 'COSS', body: 'Your skills space (badges, feedback) is in the services.' },
+      { icon: 'bell', title: 'If the alarm sounds', body: 'The school’s instructions and emergency numbers, next to the map.' },
     ],
   },
+
 };

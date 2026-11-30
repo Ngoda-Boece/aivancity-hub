@@ -44,7 +44,7 @@ test('Edusign: « signe ta présence » when the course starts, once, and can be
   assert.ok(s, 'reminder expected');
   assert.equal(s.message.title, 'Signe ta présence · Data Governance');
   assert.match(s.message.body, /Edusign/);
-  assert.equal(s.message.url, '/#/courses');
+  assert.equal(s.message.url, 'https://edusign.app/student/login', 'opens Edusign directly');
   r.sent[s.key] = Date.now();
   assert.equal((await planFor(EMAIL, r, Date.parse('2026-12-01T08:06:00Z'))).filter(n => n.key.startsWith('s:')).length, 0, 'not twice');
   assert.equal((await planFor(EMAIL, fresh(), Date.parse('2026-12-01T08:25:00Z'))).filter(n => n.key.startsWith('s:')).length, 0, 'too late');

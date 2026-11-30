@@ -160,8 +160,8 @@ async function planFor(email, r, now) {
         if (/jour f[ée]ri[ée]|semaine rattrapage|examen|partiel/i.test(e.title)) continue;
         out.push({ key, urgency: 'high', ttl: 15 * 60, message: {
           title: `Signe ta présence · ${cleanTitle(e.title)}`,
-          body: 'Edusign : l’appli Edusign Apprenant ou le QR code projeté en cours.',
-          tag: `sign-${e.start}`, url: '/#/courses',
+          body: 'Touche pour ouvrir Edusign (ou scanne le QR code projeté en cours).',
+          tag: `sign-${e.start}`, url: config.edusignUrl || '/#/courses',
         } });
       }
     }

@@ -49,6 +49,7 @@ SESSION_TTL_HOURS = "720"
 ENABLE_SCRAPING = "false"
 ICS_ALLOWED_HOSTS = "ical.aimaira.com,outlook.office365.com,outlook.office.com,calendar.google.com"
 PUBLIC_URL = "https://aivancity-hub.ngodaboece237.workers.dev"
+EDUSIGN_URL = "https://edusign.app/student/login"
 VAPID_SUBJECT = "https://github.com/Ngoda-Boece/aivancity-hub"
 # Secrets (wrangler secret put) : JWT_SECRET, INVITE_CODES, ADMIN_EMAILS, ALLOWED_EMAILS,
 # VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, GATEWAY_APP_KEY.

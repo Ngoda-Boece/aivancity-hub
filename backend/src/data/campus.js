@@ -45,11 +45,13 @@ const CONTACTS = [
 
 const LINKS = [
   { id: 'blackboard', url: 'https://aivancity.blackboard.com/ultra/course', name: 'Blackboard', desc: { fr: 'Cours, devoirs et notes', en: 'Courses, assignments, grades' } },
-  { id: 'aimara', url: 'https://aivancity.myintranet.online/Calendar', name: 'Aimara', desc: { fr: 'Intranet et planning officiel', en: 'Intranet and official schedule' } },
-  { id: 'library', url: 'https://univ.scholarvox.com/', name: 'Scholarvox', desc: { fr: 'Bibliothèque numérique', en: 'Digital library' } },
-  { id: 'print', url: 'https://print.aivancity.ai/app?service=page/UserSummary', name: { fr: 'Impression', en: 'Printing' }, desc: { fr: 'Portail d’impression du campus', en: 'Campus print portal' } },
+  { id: 'edusign', url: 'https://edusign.app/student/login', name: 'Edusign', desc: { fr: 'Signer ta présence en cours', en: 'Sign your class attendance' } },
   { id: 'outlook', url: 'https://outlook.office.com/mail/', name: 'Outlook', desc: { fr: 'Messagerie de l’école', en: 'School email' } },
+  { id: 'aimara', url: 'https://aivancity.myintranet.online/Calendar', name: 'Aimara', desc: { fr: 'Intranet et planning officiel', en: 'Intranet and official schedule' } },
   { id: 'teams', url: 'https://teams.microsoft.com/', name: 'Teams', desc: { fr: 'Cours à distance et groupes', en: 'Remote classes and groups' } },
+  { id: 'coss', url: 'https://app.globalcoss.com/login', name: 'COSS', desc: { fr: 'Tes compétences : badges et retours, pour ton CV', en: 'Your skills: badges and feedback, for your CV' } },
+  { id: 'print', url: 'https://print.aivancity.ai/app?service=page/UserSummary', name: { fr: 'Impression', en: 'Printing' }, desc: { fr: 'Portail d’impression du campus', en: 'Campus print portal' } },
+  { id: 'library', url: 'https://univ.scholarvox.com/', name: 'Scholarvox', desc: { fr: 'Bibliothèque numérique', en: 'Digital library' } },
 ];
 
 const CAMPUS = {

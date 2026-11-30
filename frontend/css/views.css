@@ -749,3 +749,15 @@ html:has(dialog[open]) { overflow: hidden; }
 .pcsync-steps { margin: 0 0 14px; padding-left: 1.2em; display: grid; gap: 6px; font-size: var(--fs-sm); }
 .pcsync-cmd pre { white-space: pre-wrap; word-break: break-all; background: var(--bg-sunken); padding: 10px 12px; border-radius: var(--radius); font-size: var(--fs-xs); margin: 6px 0 8px; }
 .field small.faint { display: block; margin-top: 4px; font-size: var(--fs-xs); }
+
+/* ---------- Vague 2 · L5 : Campus ---------- */
+@media (min-width: 720px) {
+  .services-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+  .services-grid .row:nth-child(2) { border-top: 0; }
+}
+.alarm-card { border-color: color-mix(in srgb, var(--danger, #c0392b) 28%, var(--line)); }
+.alarm-card h2 { display: flex; align-items: center; gap: 8px; }
+.alarm-card h2 svg[stroke="currentColor"] { width: 20px; height: 20px; color: var(--danger, #c0392b); }
+.alarm-steps { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; font-size: var(--fs-sm); line-height: 1.5; }
+.alarm-calls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.alarm-source { font-size: var(--fs-xs); margin: 12px 0 0; }
