@@ -5,6 +5,7 @@ import { mountInstallBanner } from '../components/install.js';
 import { loadSummary } from '../core/revision.js';
 import { mountSetupCard } from '../components/setup.js';
 import { maybeAskRating } from '../components/feedback.js';
+import { signBanner } from './courses.js';
 import { icon } from '../core/icons.js';
 import { t, pick } from '../core/i18n.js';
 import { state, storage, userKey } from '../core/state.js';
@@ -49,6 +50,7 @@ export default function homeView({ container }) {
       </section>
 
       <section class="card b-12 setup-card" data-setup-card hidden></section>
+      <div class="b-12" data-sign style="display:contents"></div>
       <section class="card b-12 rev-home" data-rev-home hidden></section>
       <div data-rate-ask style="display:contents"></div>
 
@@ -161,6 +163,8 @@ export default function homeView({ container }) {
   let source = null;
   const renderSchedule = () => {
     const nowTs = Date.now();
+    const signing = events.find(e => !e.allDay && nowTs >= new Date(e.start) - 5 * 60000 && nowTs <= new Date(e.start).getTime() + 15 * 60000);
+    mount($('[data-sign]', container), signing && source !== 'demo' ? signBanner(signing) : '');
     const todayKey = f.dayKey(new Date());
     const today = events.filter(e => f.dayKey(e.start) === todayKey && !e.allDay);
     const remaining = today.filter(e => new Date(e.end) > nowTs);

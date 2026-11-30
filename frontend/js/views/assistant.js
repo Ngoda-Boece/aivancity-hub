@@ -67,7 +67,8 @@ export default function assistantView({ container, params, query }) {
   if (params.bot && !bot) return navigate('/assistant', { replace: true });
 
   const aiReady = state.capabilities.ai;
-  let conv = { id: query.c || newId(), title: '', course: null, messages: [] };
+  const presetCourse = /^[a-z0-9-]{2,64}(\/[A-Za-z0-9-]{1,16})?$/.test(query.course || '') ? query.course : null;
+  let conv = { id: query.c || newId(), title: '', course: presetCourse, messages: [] };
   let controller = null;
   let decks = [];
 

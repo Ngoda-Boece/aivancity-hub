@@ -47,7 +47,7 @@ function renderShell() {
       ${brand}
       <nav class="nav">
         <div class="nav-label">${t('nav.groupSpace')}</div>
-        ${group(['home', 'schedule', 'assistant', 'studies', 'revise'])}
+        ${group(['home', 'schedule', 'assistant', 'courses', 'studies', 'revise'])}
         <div class="nav-label">${t('nav.groupCampus')}</div>
         ${group(['campus', 'career', 'life'])}
       </nav>

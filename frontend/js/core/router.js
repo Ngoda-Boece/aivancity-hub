@@ -6,6 +6,7 @@ export const NAV = [
   { path: '/schedule', view: 'schedule', label: 'nav.schedule', icon: 'calendar', dock: true },
   { path: '/assistant', view: 'assistant', label: 'nav.assistant', icon: 'sparkles', dock: true },
   { path: '/studies', view: 'studies', label: 'nav.studies', icon: 'cap' },
+  { path: '/courses', view: 'courses', label: 'nav.courses', icon: 'folder' },
   { path: '/revise', view: 'revise', label: 'nav.revise', icon: 'target' },
   { path: '/campus', view: 'campus', label: 'nav.campus', icon: 'map', dock: true },
   { path: '/career', view: 'career', label: 'nav.career', icon: 'briefcase' },
@@ -17,6 +18,7 @@ const ROUTES = [
   { pattern: /^\/login$/, view: 'login', public: true },
   { pattern: /^\/assistant\/([\w-]+)$/, view: 'assistant', params: ['bot'] },
   { pattern: /^\/fiche\/([a-z0-9-]+)\/([A-Za-z0-9-]+)$/, view: 'fiche', params: ['deck', 'session'] },
+  { pattern: /^\/doc\/([a-f0-9]{8,40})$/, view: 'doc', params: ['id'] },
   ...NAV.map(n => ({ pattern: new RegExp(`^${n.path === '/' ? '\\/' : n.path.replace(/\//g, '\\/')}$`), view: n.view })),
 ];
 

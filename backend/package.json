@@ -20,7 +20,8 @@
     "restore": "node scripts/restore.mjs",
     "restore:test": "node scripts/restore.mjs --test",
     "import:cartes": "node scripts/import-cartes.mjs",
-    "retours": "node scripts/retours.mjs"
+    "retours": "node scripts/retours.mjs",
+    "sync:docs": "node scripts/sync-docs.mjs"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

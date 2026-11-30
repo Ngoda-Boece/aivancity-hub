@@ -37,6 +37,21 @@ test('course reminder 15 min before, with clean title and room', async () => {
   assert.equal((await planFor(EMAIL, fresh(), Date.parse('2026-12-01T07:20:00Z'))).filter(n => n.key.startsWith('c:')).length, 0, 'too early');
 });
 
+test('Edusign: « signe ta présence » when the course starts, once, and can be turned off', async () => {
+  const r = fresh();
+  const at = await planFor(EMAIL, r, Date.parse('2026-12-01T08:03:00Z')); // 09:03 Paris, Data Governance started at 09:00
+  const s = at.find(n => n.key.startsWith('s:'));
+  assert.ok(s, 'reminder expected');
+  assert.equal(s.message.title, 'Signe ta présence · Data Governance');
+  assert.match(s.message.body, /Edusign/);
+  assert.equal(s.message.url, '/#/courses');
+  r.sent[s.key] = Date.now();
+  assert.equal((await planFor(EMAIL, r, Date.parse('2026-12-01T08:06:00Z'))).filter(n => n.key.startsWith('s:')).length, 0, 'not twice');
+  assert.equal((await planFor(EMAIL, fresh(), Date.parse('2026-12-01T08:25:00Z'))).filter(n => n.key.startsWith('s:')).length, 0, 'too late');
+  const off = { ...fresh(), prefs: { ...fresh().prefs, edusign: false } };
+  assert.equal((await planFor(EMAIL, off, Date.parse('2026-12-01T08:03:00Z'))).filter(n => n.key.startsWith('s:')).length, 0, 'turned off');
+});
+
 test('morning summary at 7:00 Paris lists the day', async () => {
   const due = await planFor(EMAIL, fresh(), Date.parse('2026-12-01T06:02:00Z')); // 07:02 Paris
   const m = due.find(n => n.key.startsWith('m:'));

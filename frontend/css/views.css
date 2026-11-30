@@ -700,3 +700,52 @@ html:has(dialog[open]) { overflow: hidden; }
 .fiche-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; }
 /* Emergency contacts in Campus */
 .contact-urgent { border-color: color-mix(in srgb, var(--danger, #c0392b) 30%, var(--line)); }
+
+/* ---------- Vague 2 · L4 : Cours, lecteur de PDF, synchro PC ---------- */
+.courses { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4, 16px); }
+.courses > *, .course-deck, .session-list li, .session-list details { min-width: 0; }
+.course-now-main h3 { font-size: var(--fs-lg, 1.2rem); margin: 0 0 4px; }
+.course-desc { margin: 4px 0 0; font-size: var(--fs-sm); }
+.sign-banner { margin-bottom: 12px; }
+.bento > .sign-banner { grid-column: 1 / -1; margin: 0; }
+.course-fiche { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); color: inherit; text-decoration: none; }
+.course-fiche:hover { background: var(--bg-sunken); }
+.course-fiche > span { flex: 1; min-width: 0; }
+.course-fiche b, .course-fiche small { display: block; }
+.course-fiche small { color: var(--muted); font-size: var(--fs-xs); }
+.course-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.course-note { font-size: var(--fs-xs); margin: 10px 0 0; }
+.doc-chips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 12px; }
+.doc-chip { min-width: 0; display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 48px; border-radius: var(--radius); background: var(--bg-sunken); color: inherit; text-decoration: none; }
+.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--bg-sunken)); }
+.doc-chip span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.doc-chip small { color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
+.doc-chip svg[stroke="currentColor"] { flex: none; color: var(--accent); }
+.deck-progress { display: grid; gap: 6px; margin-bottom: 8px; }
+.deck-progress .bar { height: 8px; border-radius: 999px; background: var(--bg-sunken); overflow: hidden; }
+.deck-progress .bar i { display: block; height: 100%; background: var(--c5); border-radius: inherit; transition: width .4s var(--ease-out, ease); }
+.deck-progress small { color: var(--muted); font-size: var(--fs-xs); }
+.deck-nodocs { font-size: var(--fs-sm); }
+.deck-sub { font-size: var(--fs-sm); margin: 18px 0 0; color: var(--muted); }
+.session-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.session-list summary { display: flex; align-items: center; gap: 10px; padding: 12px 8px; min-height: 48px; border-radius: var(--radius); cursor: pointer; list-style: none; }
+.session-list summary::-webkit-details-marker { display: none; }
+.session-list summary:hover { background: var(--bg-sunken); }
+.session-list summary b { font-family: var(--font-mono, monospace); font-size: var(--fs-sm); color: var(--accent); min-width: 2.6em; }
+.session-list summary span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-list summary small { color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
+.session-list summary .badge svg[stroke="currentColor"] { width: 12px; height: 12px; }
+.session-body { padding: 0 8px 12px; }
+.session-body .course-actions { margin-top: 4px; }
+/* PDF reader */
+.reader { display: flex; flex-direction: column; min-height: calc(100dvh - 140px); }
+.reader-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 4px; padding: 8px; margin: -8px -8px 8px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.reader-title { flex: 1; min-width: 0; }
+.reader-title b, .reader-title small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader-title small { color: var(--muted); font-size: var(--fs-xs); }
+.reader-pages { display: grid; justify-items: center; gap: 12px; padding: 8px; overflow-x: auto; }
+.reader-page { background: #fff; box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.15)); border-radius: 4px; max-width: none; }
+/* Settings › synchro PC */
+.pcsync-steps { margin: 0 0 14px; padding-left: 1.2em; display: grid; gap: 6px; font-size: var(--fs-sm); }
+.pcsync-cmd pre { white-space: pre-wrap; word-break: break-all; background: var(--bg-sunken); padding: 10px 12px; border-radius: var(--radius); font-size: var(--fs-xs); margin: 6px 0 8px; }
+.field small.faint { display: block; margin-top: 4px; font-size: var(--fs-xs); }

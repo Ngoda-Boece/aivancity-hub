@@ -122,6 +122,32 @@ export default function settingsView({ container, anchor }) {
         </details>
       </section>
 
+      <section class="card" id="synchro-pc">
+        <div class="card-head"><h2>${t('pcsync.title')}</h2></div>
+        <p class="muted" style="margin-bottom:12px">${t('pcsync.lede')}</p>
+        <ol class="pcsync-steps">
+          <li>${t('pcsync.step1')}</li>
+          <li>${t('pcsync.step2')}</li>
+          <li>${t('pcsync.step3')}</li>
+        </ol>
+        <form data-pcsync novalidate>
+          <div class="field"><label for="pcsync-dir">${t('pcsync.dir')}</label>
+            <input class="input mono" id="pcsync-dir" name="dir" placeholder="C:\\Users\\toi\\OneDrive\\Documents\\Aivancity\\PGE3\\MLops\\_Blackboard" autocomplete="off" spellcheck="false">
+            <small class="faint">${t('pcsync.dirHint')}</small></div>
+          <div class="field"><label for="pcsync-deck">${t('pcsync.deck')}</label>
+            <input class="input mono" id="pcsync-deck" name="deck" placeholder="mlops" pattern="[a-z0-9-]{2,64}" autocomplete="off" spellcheck="false">
+            <small class="faint">${t('pcsync.deckHint')}</small></div>
+        </form>
+        <div class="pcsync-cmd" data-pcsync-cmd hidden>
+          <p><b>${t('pcsync.cmdTitle')}</b></p>
+          <pre class="mono" data-cmd></pre>
+          <button class="btn btn-sm" data-copy-cmd>${icon('copy')}${t('common.copy')}</button>
+          <p class="faint" style="margin-top:12px">${t('pcsync.auto')}</p>
+          <pre class="mono">npm run sync:docs -- --task</pre>
+        </div>
+        <p class="faint" style="font-size:var(--fs-xs);margin-top:12px">${t('pcsync.privacy')}</p>
+      </section>
+
       ${caps.scraping ? html`
       <section class="card">
         <div class="card-head"><h2>${t('settings.sync')}</h2><span data-sync-status></span></div>
@@ -277,6 +303,22 @@ export default function settingsView({ container, anchor }) {
   /* « Bien démarrer » : what the student connects himself, with one action per step. */
   paintSetup($('[data-setup]', container));
   paintFeedbackCards($('[data-feedback]', container));
+
+  /* Synchro from the PC: builds the exact command from the folder typed in (the Hub never reads the PC itself). */
+  const pcForm = $('[data-pcsync]', container);
+  const pcOut = $('[data-pcsync-cmd]', container);
+  const paintCmd = () => {
+    const dir = pcForm.dir.value.trim().replace(/"/g, '');
+    const deck = pcForm.deck.value.trim().toLowerCase();
+    const ok = dir.length > 3 && /^[a-z0-9-]{2,64}$/.test(deck);
+    pcOut.hidden = !ok;
+    if (ok) $('[data-cmd]', pcOut).textContent = `npm run sync:docs -- --email ${u.email} --deck ${deck} --dir "${dir}"`;
+  };
+  pcForm.addEventListener('input', paintCmd);
+  pcForm.addEventListener('submit', e => e.preventDefault());
+  $('[data-copy-cmd]', container).addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('[data-cmd]', pcOut).textContent); toast(t('common.copied'), { type: 'ok', timeout: 1800 }); } catch { toast(t('errors.clipboard'), { type: 'error' }); }
+  });
   // Deep links such as #/settings#calendar land on the right card.
   if (anchor) requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
 
@@ -312,10 +354,10 @@ export default function settingsView({ container, anchor }) {
             ${[0, 5, 10, 15, 30, 60].map(n => html`<option value="${n}" ${p.courseBefore === n ? 'selected' : ''}>${t('settings.notifMinutes', { n })}</option>`)}
           </select>
         </div>
-        ${['morning', 'deadlines', 'changes'].map(k => html`
+        ${['morning', 'deadlines', 'changes', 'edusign'].map(k => html`
         <label class="setting-row" style="cursor:pointer">
           <div><b>${t(`settings.notif${k[0].toUpperCase()}${k.slice(1)}`)}</b></div>
-          <input type="checkbox" name="${k}" ${p[k] ? 'checked' : ''} style="width:24px;height:24px;flex-shrink:0">
+          <input type="checkbox" name="${k}" ${p[k] !== false && (p[k] || k === 'edusign') ? 'checked' : ''} style="width:24px;height:24px;flex-shrink:0">
         </label>`)}
       </form>
       <p class="faint" style="font-size:var(--fs-xs);margin-top:8px">${t('settings.notifDevices', { n: push.devices.length })}${push.devices.length ? ` : ${push.devices.map(d => d.label || '?').join(', ')}` : ''}</p>`);
@@ -348,7 +390,7 @@ export default function settingsView({ container, anchor }) {
     const f = form.closest('form');
     try {
       await api.put('/push/prefs', {
-        courseBefore: Number(f.courseBefore.value), morning: f.morning.checked, deadlines: f.deadlines.checked, changes: f.changes.checked,
+        courseBefore: Number(f.courseBefore.value), morning: f.morning.checked, deadlines: f.deadlines.checked, changes: f.changes.checked, edusign: f.edusign.checked,
       });
       toast(t('settings.notifSaved'), { type: 'ok' });
     } catch (err) { toastError(err); }

@@ -37,6 +37,7 @@ function createApp() {
   api.use(require('./routes/data'));
   api.use(require('./routes/chat'));
   api.use(require('./routes/chats'));
+  api.use(require('./routes/docs'));
   api.use(require('./routes/bookings'));
   api.use(require('./routes/jobs'));
   api.use(require('./routes/sync'));

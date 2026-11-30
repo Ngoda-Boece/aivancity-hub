@@ -31,7 +31,7 @@ function readContent(file) {
 
 router.get('/campus', (_req, res) => {
   res.set('Cache-Control', 'private, max-age=300');
-  res.json({ campus: CAMPUS, rooms: ROOMS, contacts: CONTACTS, links: LINKS, aipoints: AIPOINTS, bots: publicBots(), bdeEmail: config.bdeEmail });
+  res.json({ campus: CAMPUS, rooms: ROOMS, contacts: CONTACTS, links: LINKS, aipoints: AIPOINTS, bots: publicBots(), bdeEmail: config.bdeEmail, edusignUrl: config.edusignUrl });
 });
 
 router.get('/schedule', asyncRoute(async (req, res) => {

@@ -15,7 +15,7 @@ const revision = require('./revision');
  */
 const pushStore = new JsonStore(path.join(config.dataDir, 'push.json'), 'push');
 
-const DEFAULT_PREFS = { courseBefore: 15, morning: true, deadlines: true, changes: true };
+const DEFAULT_PREFS = { courseBefore: 15, morning: true, deadlines: true, changes: true, edusign: true };
 const MAX_SUBS = 5;
 const TZ = 'Europe/Paris';
 const MIN = 60 * 1000;
@@ -70,6 +70,7 @@ function setPrefs(email, prefs) {
     morning: Boolean(prefs.morning),
     deadlines: Boolean(prefs.deadlines),
     changes: Boolean(prefs.changes),
+    edusign: prefs.edusign === undefined ? r.prefs.edusign !== false : Boolean(prefs.edusign),
   };
   save(email, r);
   return r.prefs;
@@ -145,6 +146,22 @@ async function planFor(email, r, now) {
           title: `${cleanTitle(e.title)} à ${hm(e.start)}`,
           body: [roomOf(e) && `Salle ${roomOf(e)}`, `dans ${Math.max(1, Math.round(lead / MIN))} min`].filter(Boolean).join(' · '),
           tag: `course-${e.start}`, url: '/#/schedule',
+        } });
+      }
+    }
+  }
+
+  // 1b. « Signe ta présence » when a course starts (first 10 minutes).
+  if (prefs.edusign !== false) {
+    for (const e of events) {
+      const since = now - new Date(e.start).getTime();
+      const key = `s:${e.start}:${cleanTitle(e.title)}`;
+      if (since >= -2 * MIN && since <= 10 * MIN && !sent[key]) {
+        if (/jour f[ée]ri[ée]|semaine rattrapage|examen|partiel/i.test(e.title)) continue;
+        out.push({ key, urgency: 'high', ttl: 15 * 60, message: {
+          title: `Signe ta présence · ${cleanTitle(e.title)}`,
+          body: 'Edusign : l’appli Edusign Apprenant ou le QR code projeté en cours.',
+          tag: `sign-${e.start}`, url: '/#/courses',
         } });
       }
     }

@@ -27,6 +27,11 @@ database_name = "aivancity-hub"
 database_id = "88777728-4c53-4443-94fd-d1c9808d21b6"
 migrations_dir = "migrations"
 
+# Documents de cours (PDF) importés depuis le PC : fichiers dans KV, index dans D1 (table docs).
+[[kv_namespaces]]
+binding = "DOCS"
+id = "f3aaeddca6df4a8db44d922950b3cd44"
+
 # Assistants IA : appel direct du Worker ai-gateway (pas de clé de fournisseur ici).
 [[services]]
 binding = "GATEWAY"

@@ -202,6 +202,29 @@ test('conversations: create, list, read, rename, delete, isolated per bot', asyn
   assert.equal((await call('GET', `/chats/${id}`)).status, 404);
 });
 
+test('course documents: own documents only, PDF served inline, bad ids refused', async () => {
+  const me = (await (await call('GET', '/me')).json()).user.email;
+  const dir = path.join(process.env.DATA_DIR, 'docs');
+  fs.mkdirSync(path.join(dir, 'files'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'files', 'doc-abc.pdf'), '%PDF-1.4 test');
+  fs.writeFileSync(path.join(dir, 'index.json'), JSON.stringify({
+    [me]: { aaaaaaaaaaaaaaaa: { id: 'aaaaaaaaaaaaaaaa', deck: 'mlops', session: 'M04', title: 'Support M4', kind: 'support', file: 'doc-abc', size: 13, sha: 'x', updated: 1 } },
+    'autre.eleve@aivancity.education': { bbbbbbbbbbbbbbbb: { id: 'bbbbbbbbbbbbbbbb', deck: 'mlops', session: 'M01', title: 'Pas à toi', kind: 'tp', file: 'doc-abc', size: 13, sha: 'y', updated: 1 } },
+  }));
+  const list = (await (await call('GET', '/docs')).json()).docs;
+  assert.deepEqual(list.map(d => d.title), ['Support M4']);
+  assert.equal(list[0].file, undefined, 'storage key not exposed');
+  assert.equal((await (await call('GET', '/docs?deck=autre')).json()).docs.length, 0);
+  assert.equal((await call('GET', '/docs?deck=../x')).status, 400);
+  const pdf = await call('GET', '/docs/aaaaaaaaaaaaaaaa/file');
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  assert.match(pdf.headers.get('content-disposition'), /^inline/);
+  assert.equal(await pdf.text(), '%PDF-1.4 test');
+  assert.equal((await call('GET', '/docs/bbbbbbbbbbbbbbbb/file')).status, 404, 'another student\'s document');
+  assert.equal((await call('GET', '/docs/zz/file')).status, 400);
+});
+
 test('chat rejects unknown bots', async () => {
   const r = await call('POST', '/chat', { botId: 'nope', messages: [{ role: 'user', content: 'x' }] });
   assert.equal(r.status, 400);
