@@ -9,20 +9,17 @@ import { rerender } from '../core/router.js';
 import { toast, toastError } from '../components/toast.js';
 import { confirmDialog } from '../components/modal.js';
 import { paintInstallCard } from '../components/install.js';
+import { paintSetup, SCHOOL_SERVICES } from '../components/setup.js';
 import {
   isStandalone, isIos,
   pushSupported, currentSubscription, enablePush, disablePush,
 } from '../core/pwa.js';
 
-export default function settingsView({ container }) {
+export default function settingsView({ container, anchor }) {
   const u = state.user;
   const caps = state.capabilities;
   let pollTimer = null;
 
-  const services = [
-    ['push', 'bell'], ['ai', 'sparkles'], ['outlook', 'calendar'], ['emailDelivery', 'mail'],
-    ['aipoints', 'trophy'], ['schoolCalendar', 'link'], ['scraping', 'refresh'],
-  ];
 
   mount(container, html`
     <header class="page-head">
@@ -130,13 +127,18 @@ export default function settingsView({ container }) {
         <button class="btn" data-sync>${icon('refresh')}${t('settings.syncNow')}</button>
       </section>` : ''}
 
+      <section class="card" id="setup">
+        <div class="card-head"><h2>${t('setup.title')}</h2></div>
+        <div data-setup></div>
+      </section>
+
       <section class="card">
-        <div class="card-head"><h2>${t('settings.services')}</h2></div>
-        <p class="muted" style="margin-bottom:12px">${t('settings.servicesLede')}</p>
-        <div class="rows">${services.map(([k, ic]) => html`
+        <div class="card-head"><h2>${t('setup.schoolTitle')}</h2></div>
+        <p class="muted" style="margin-bottom:12px">${t('setup.schoolLede')}</p>
+        <div class="rows">${SCHOOL_SERVICES.map(([k, ic]) => html`
           <div class="row"><div class="tile-icon">${icon(ic)}</div>
             <div class="row-main"><div class="row-title">${t(`settings.cap.${k}`)}</div><div class="row-sub">${t(`settings.capHint.${k}`)}</div></div>
-            <span class="badge ${caps[k] ? 'badge-ok' : ''}">${caps[k] ? t('settings.on') : t('settings.off')}</span></div>`)}</div>
+            <span class="badge ${caps[k] ? 'badge-ok' : ''}">${caps[k] ? t('settings.on') : t(k === 'scraping' ? 'setup.localOnly' : 'setup.notYet')}</span></div>`)}</div>
       </section>
 
       <section class="card">
@@ -267,6 +269,11 @@ export default function settingsView({ container }) {
   nameForm.addEventListener('submit', e => { e.preventDefault(); saveName(); nameInput.blur(); });
 
   /* Install (PWA): one-tap when the browser allows it, exact steps otherwise. */
+  /* « Bien démarrer » : what the student connects himself, with one action per step. */
+  paintSetup($('[data-setup]', container));
+  // Deep links such as #/settings#calendar land on the right card.
+  if (anchor) requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+
   const offInstall = paintInstallCard($('[data-install]', container));
 
   /* Push notifications */

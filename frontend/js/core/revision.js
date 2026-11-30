@@ -37,6 +37,7 @@ export function recordAnswer(cardId, correct) {
   const box = storage.get(outboxKey(), []);
   box.push({ cardId, correct, at: Date.now() });
   storage.set(outboxKey(), box.slice(-500));
+  storage.set(userKey('revision-started'), true);
   flushAnswers().catch(() => {});
 }
 

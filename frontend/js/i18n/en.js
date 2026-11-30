@@ -260,4 +260,26 @@ export default {
     backHome: 'Finish', more: '10 more cards',
     homeTitle: ({ n }) => `Today’s revision: ${n} cards, about 5 min`, homeDone: 'Revision done today', homeDue: ({ n }) => `${n} to review`, homeCta: 'Review', homeOpen: 'Open',
   },
+  setup: {
+    title: 'Get started', lede: 'Four settings to do once. The first two are per device.',
+    hide: 'Hide', doneBadge: 'Done', progressAria: ({ n, total }) => `${n} of ${total} steps done`,
+    schoolTitle: 'Services managed by the school', schoolLede: 'They are turned on by the school or the Hub administrator: nothing for you to do.',
+    notYet: 'Not enabled yet', localOnly: 'Computer only',
+    steps: {
+      install: { title: 'Install the app', hint: 'One-tap access from your home screen, and notifications on iPhone.', done: 'Installed on this device.', cta: 'Install' },
+      notifs: { title: 'Turn on notifications', hint: 'Class reminders, deadlines and revision reminder.', done: 'On for this device.', cta: 'Turn on' },
+      agenda: { title: 'Connect your calendar', hint: 'Paste your iCal link (Aimaira, Outlook or Google): your timetable updates by itself.', done: 'Calendar connected.', cta: 'Connect' },
+      revise: { title: 'Do your first revision', hint: 'Five minutes on your course cards.', done: 'First revision done.', cta: 'Revise' },
+    },
+  },
+  whatsnew: {
+    title: 'What’s new', lede: 'Since your last visit:', ok: 'Got it', tryRevise: 'Try Revise',
+    items: [
+      { icon: 'target', title: 'Revise', body: 'Your course cards, five minutes a day, even offline.' },
+      { icon: 'check', title: 'Synced tasks', body: 'The same tasks on your phone and your computer.' },
+      { icon: 'download', title: 'Guided install', body: 'The exact steps for your phone and browser.' },
+      { icon: 'wifiOff', title: 'Offline', body: 'A clear banner, and everything refreshes when the network is back. In the app, pull down to refresh.' },
+      { icon: 'user', title: 'Your name', body: 'Editable in Settings, used everywhere.' },
+    ],
+  },
 };

@@ -5,6 +5,7 @@ import { state, storage, userKey } from '../core/state.js';
 import { api } from '../core/api.js';
 import { openModal } from './modal.js';
 import { installSteps } from './install.js';
+import { markReleaseSeen } from './whatsnew.js';
 import { isStandalone, isIos, canPromptInstall, promptInstall, pushSupported, currentSubscription, enablePush } from '../core/pwa.js';
 
 /**
@@ -32,7 +33,7 @@ export function openWelcome() {
   let index = 0;
   let modal;
 
-  const finish = () => { storage.set(DONE_KEY(), true); modal?.close(); };
+  const finish = () => { storage.set(DONE_KEY(), true); markReleaseSeen(); modal?.close(); };
 
   async function paint() {
     const step = steps[index];
@@ -84,7 +85,7 @@ export function openWelcome() {
     title: t('welcome.title'),
     body: '',
     footer: html`<span></span>`,
-    onClose: () => storage.set(DONE_KEY(), true),
+    onClose: () => { storage.set(DONE_KEY(), true); markReleaseSeen(); },
     onMount: dialog => {
       dialog.classList.add('welcome');
       dialog.addEventListener('click', async e => {

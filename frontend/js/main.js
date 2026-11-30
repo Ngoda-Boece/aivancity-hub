@@ -1,6 +1,7 @@
 import { html, mount, $, $$, initials } from './core/dom.js';
 import { openInstallGuide } from './components/install.js';
 import { maybeWelcome } from './components/welcome.js';
+import { maybeWhatsNew } from './components/whatsnew.js';
 import { watchConnectivity, enablePullToRefresh } from './core/connectivity.js';
 import { isStandalone } from './core/pwa.js';
 import { icon } from './core/icons.js';
@@ -160,6 +161,7 @@ async function boot() {
       if (!route.public) highlightNav(path);
       window.scrollTo({ top: 0 });
       maybeWelcome(route);
+      maybeWhatsNew(route);
     },
   });
   // Network back → refresh the current screen; installed app → pull to refresh.

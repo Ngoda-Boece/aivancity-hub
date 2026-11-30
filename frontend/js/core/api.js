@@ -39,7 +39,27 @@ async function parse(res) {
   return data;
 }
 
-const request = async (method, path, body, opts) => parse(await send(method, path, body, opts));
+const RETRY_DELAYS = [500, 1500];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const transient = status => status === 0 || status === 429 || status === 502 || status === 503 || status === 504;
+
+/**
+ * Reads are retried quietly (twice, 0.5 s then 1.5 s) when the network or the
+ * server hiccups — typically the first call after the phone wakes the app up.
+ * The skeleton stays on screen meanwhile, so « Réessayer » only shows for a
+ * real failure. Writes are never retried automatically (no double booking).
+ */
+async function request(method, path, body, opts) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await parse(await send(method, path, body, opts));
+    } catch (err) {
+      const retry = method === 'GET' && err instanceof ApiError && transient(err.status) && attempt < RETRY_DELAYS.length && !opts?.signal?.aborted;
+      if (!retry) throw err;
+      await sleep(RETRY_DELAYS[attempt]);
+    }
+  }
+}
 
 export const api = {
   get: (path, opts) => request('GET', path, undefined, opts),

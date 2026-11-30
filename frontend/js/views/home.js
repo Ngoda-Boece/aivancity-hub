@@ -3,6 +3,7 @@ import { toast, toastError } from '../components/toast.js';
 import { cachedTodos, loadTodos, onTodosChange, pendingCount, addTodo, toggleTodo, removeTodo, restoreTodo } from '../core/todos.js';
 import { mountInstallBanner } from '../components/install.js';
 import { loadSummary } from '../core/revision.js';
+import { mountSetupCard } from '../components/setup.js';
 import { icon } from '../core/icons.js';
 import { t, pick } from '../core/i18n.js';
 import { state, storage, userKey } from '../core/state.js';
@@ -33,6 +34,7 @@ export default function homeView({ container }) {
         <div class="skeleton" style="opacity:.2;height:120px"></div>
       </section>
 
+      <section class="card b-12 setup-card" data-setup-card hidden></section>
       <section class="card b-12 rev-home" data-rev-home hidden></section>
 
       <section class="card b-7">
@@ -238,6 +240,9 @@ export default function homeView({ container }) {
   };
   loadDashboard();
   mountInstallBanner(container);
+
+  /* ---- Bien démarrer, until the student has connected what he can ---- */
+  mountSetupCard($('[data-setup-card]', container)).catch(() => {});
 
   /* ---- Revision: one clear daily call to action, only if notebooks exist ---- */
   loadSummary().then(s => {

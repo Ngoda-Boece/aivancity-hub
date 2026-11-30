@@ -259,4 +259,26 @@ export default {
     backHome: 'Terminer', more: 'Encore 10 cartes',
     homeTitle: ({ n }) => `Révision du jour : ${n} cartes, environ 5 min`, homeDone: 'Révision faite aujourd’hui', homeDue: ({ n }) => `${n} à revoir`, homeCta: 'Réviser', homeOpen: 'Ouvrir',
   },
+  setup: {
+    title: 'Bien démarrer', lede: 'Quatre réglages à faire une fois. Les deux premiers se font sur chaque appareil.',
+    hide: 'Masquer', doneBadge: 'Fait', progressAria: ({ n, total }) => `${n} étapes faites sur ${total}`,
+    schoolTitle: 'Services gérés par l’école', schoolLede: 'Ils s’activent du côté de l’école ou de l’administrateur du Hub : tu n’as rien à faire.',
+    notYet: 'Pas encore activé', localOnly: 'Sur ordinateur seulement',
+    steps: {
+      install: { title: 'Installer l’app', hint: 'Ouverture en un geste depuis l’écran d’accueil, et notifications sur iPhone.', done: 'Installée sur cet appareil.', cta: 'Installer' },
+      notifs: { title: 'Activer les notifications', hint: 'Rappels avant les cours, échéances et rappel de révision.', done: 'Activées sur cet appareil.', cta: 'Activer' },
+      agenda: { title: 'Connecter ton agenda', hint: 'Colle ton lien iCal (Aimaira, Outlook ou Google) : ton planning se mettra à jour tout seul.', done: 'Agenda connecté.', cta: 'Connecter' },
+      revise: { title: 'Faire ta première révision', hint: 'Cinq minutes sur les cartes de tes cours.', done: 'Première révision faite.', cta: 'Réviser' },
+    },
+  },
+  whatsnew: {
+    title: 'Quoi de neuf', lede: 'Depuis ta dernière visite :', ok: 'C’est noté', tryRevise: 'Essayer Réviser',
+    items: [
+      { icon: 'target', title: 'Réviser', body: 'Les cartes de tes cours, cinq minutes par jour, même hors ligne.' },
+      { icon: 'check', title: 'Tâches synchronisées', body: 'Les mêmes tâches sur ton téléphone et ton ordinateur.' },
+      { icon: 'download', title: 'Installation guidée', body: 'Les étapes exactes pour ton téléphone et ton navigateur.' },
+      { icon: 'wifiOff', title: 'Hors ligne', body: 'Un bandeau clair, et tout se met à jour au retour du réseau. Dans l’app, tire vers le bas pour rafraîchir.' },
+      { icon: 'user', title: 'Ton nom', body: 'Modifiable dans Paramètres, pris en compte partout.' },
+    ],
+  },
 };

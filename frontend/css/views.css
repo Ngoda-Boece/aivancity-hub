@@ -580,3 +580,57 @@
 }
 .rev-feedback p { color: var(--ink); }
 .rev-feedback .rev-source { color: var(--muted); }
+
+/* ---------- Retours du 30/11 : grille, raccourcis, entrées cohérentes ---------- */
+/* Full-width row (the revision card on the home page). */
+.b-12 { grid-column: 1 / -1; }
+/* Fill the holes left by cards of different widths. */
+.bento { grid-auto-flow: row dense; }
+
+/* Shortcuts: tiles never overflow their card, whatever the card width. */
+.shortcut-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr)); }
+.shortcut { min-width: 0; }
+.shortcut span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Same entrance on every screen: the header, then the cards one after the other. */
+@keyframes px-rise { from { opacity: 0; transform: translateY(8px); } }
+.view .page-head,
+.view .card:not(.rev-card):not(.rev-end),
+.view .notice { animation: px-rise 320ms var(--ease) both; }
+.view .card:nth-child(2) { animation-delay: 40ms; }
+.view .card:nth-child(3) { animation-delay: 80ms; }
+.view .card:nth-child(4) { animation-delay: 120ms; }
+.view .card:nth-child(5) { animation-delay: 160ms; }
+.view .card:nth-child(6) { animation-delay: 200ms; }
+.view .card:nth-child(7) { animation-delay: 240ms; }
+.view .card:nth-child(n+8) { animation-delay: 280ms; }
+@media (prefers-reduced-motion: reduce) {
+  .view .page-head, .view .card, .view .notice { animation: none; }
+}
+
+/* Bien démarrer + Quoi de neuf */
+.setup-progress { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.setup-progress .progress { flex: 1; }
+.setup-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.setup-step { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.setup-step:first-child { border-top: 0; }
+.setup-step .row-main { flex: 1; min-width: 0; }
+.setup-check { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--bg-sunken); color: var(--accent); }
+.setup-check svg { width: 18px; height: 18px; }
+.setup-step.is-done .setup-check { background: var(--ok); color: #fff; }
+.setup-step.is-done .row-title { color: var(--muted); }
+.setup-step .badge svg { width: 12px; height: 12px; }
+@media (max-width: 520px) { .setup-step { flex-wrap: wrap; } .setup-step > .btn, .setup-step > .badge { margin-left: 46px; } }
+.modal.whatsnew { width: min(500px, calc(100vw - 24px)); }
+.whatsnew-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.whatsnew-list li { display: flex; gap: 12px; align-items: flex-start; }
+.whatsnew-list svg { width: 22px; height: 22px; flex: none; color: var(--accent); margin-top: 2px; }
+.whatsnew-list strong { display: block; }
+.whatsnew-list span { color: var(--muted); font-size: var(--fs-sm); }
+
+/* Phone: explanations wrap and the action stays visible under them. */
+.setup-step .row-title, .setup-step .row-sub, .rev-home-row .row-title, .rev-home-row .row-sub { white-space: normal; overflow: visible; text-overflow: clip; }
+@media (max-width: 520px) {
+  .setup-step .row-main { flex: 1 1 calc(100% - 46px); }
+  .setup-step > .btn, .setup-step > .badge { margin-left: 46px; }
+}

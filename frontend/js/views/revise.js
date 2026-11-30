@@ -26,18 +26,26 @@ export default function reviseView({ container, query }) {
   window.addEventListener('online', onOnline);
 
   /* ------------------------------------------------------------ home */
+  let paintId = 0;
   async function paintHome() {
     run = null;
+    const id = ++paintId;
     mount(container, html`
       <header class="page-head">
         <div><span class="eyebrow"><span class="dot"></span>${t('revise.eyebrow')}</span><h1>${t('nav.revise')}</h1>
         <p>${t('revise.lede')}</p></div>
       </header>
       <div data-rev-home><div class="card"><div class="skeleton" style="height:140px"></div></div></div>`);
+    let failure = null;
     try {
       summary = await loadSummary();
     } catch (err) {
-      mount($('[data-rev-home]', container), errorState(err));
+      failure = err;
+    }
+    // A session started (or the screen changed) while the figures were loading: drop this late answer.
+    if (id !== paintId || run || !$('[data-rev-home]', container)) return;
+    if (failure) {
+      mount($('[data-rev-home]', container), errorState(failure));
       $('[data-retry]', container)?.addEventListener('click', paintHome);
       return;
     }

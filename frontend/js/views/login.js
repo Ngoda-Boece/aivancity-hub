@@ -30,7 +30,7 @@ export default function loginView({ container, query }) {
             <button data-lang="fr" aria-pressed="${getLang() === 'fr'}">FR</button>
             <button data-lang="en" aria-pressed="${getLang() === 'en'}">EN</button>
           </div>
-          <button class="btn btn-ghost icon-btn" data-theme aria-label="${t('settings.theme')}">${isDark() ? icon('sun') : icon('moon')}</button>
+          <button class="btn btn-ghost icon-btn" data-theme-toggle aria-label="${t('settings.theme')}">${isDark() ? icon('sun') : icon('moon')}</button>
         </div>
 
         <div class="auth-card">
@@ -83,9 +83,9 @@ export default function loginView({ container, query }) {
   container.addEventListener('click', e => {
     const lang = e.target.closest('[data-lang]')?.dataset.lang;
     if (lang && lang !== getLang()) emit('lang', lang);
-    if (e.target.closest('[data-theme]')) {
+    if (e.target.closest('[data-theme-toggle]')) {
       toggleTheme();
-      mount($('[data-theme]', container), isDark() ? icon('sun') : icon('moon'));
+      mount($('[data-theme-toggle]', container), isDark() ? icon('sun') : icon('moon'));
     }
   });
 
