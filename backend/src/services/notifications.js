@@ -7,6 +7,7 @@ const { JsonStore } = require('./store');
 const { sendPush } = require('./webpush');
 const { getSchedule } = require('./schedule');
 const { academicsFor } = require('./academics');
+const revision = require('./revision');
 
 /**
  * Push subscriptions and notification settings, keyed by school e-mail:
@@ -183,7 +184,12 @@ async function planFor(email, r, now) {
     }
   }
 
-  // 4. Timetable changes (live iCal sources only; a snapshot never changes).
+  // 4. Daily revision reminder, at the hour the student chose, only if cards are waiting
+  //    and today's session is not done yet (set in « Réviser »).
+  const rev = revision.reminderDue(email, p.hour, now);
+  if (rev && !sent[`r:${p.day}`]) out.push({ key: `r:${p.day}`, message: rev });
+
+  // 5. Timetable changes (live iCal sources only; a snapshot never changes).
   if (schedule && ['ics', 'school-ics', 'outlook'].includes(schedule.source)) {
     const upcoming = events.filter(e => new Date(e.end).getTime() > now);
     const hash = planHash(upcoming);

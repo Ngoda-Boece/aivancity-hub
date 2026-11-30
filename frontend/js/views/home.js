@@ -2,6 +2,7 @@ import { html, mount, $, on } from '../core/dom.js';
 import { toast, toastError } from '../components/toast.js';
 import { cachedTodos, loadTodos, onTodosChange, pendingCount, addTodo, toggleTodo, removeTodo, restoreTodo } from '../core/todos.js';
 import { mountInstallBanner } from '../components/install.js';
+import { loadSummary } from '../core/revision.js';
 import { icon } from '../core/icons.js';
 import { t, pick } from '../core/i18n.js';
 import { state, storage, userKey } from '../core/state.js';
@@ -31,6 +32,8 @@ export default function homeView({ container }) {
       <section class="card card-ink next-card b-4" data-next>
         <div class="skeleton" style="opacity:.2;height:120px"></div>
       </section>
+
+      <section class="card b-12 rev-home" data-rev-home hidden></section>
 
       <section class="card b-7">
         <div class="card-head"><h2>${t('home.today')}</h2><span data-src></span><a class="more" href="#/schedule">${t('common.seeAll')} ${icon('arrowRight')}</a></div>
@@ -235,6 +238,20 @@ export default function homeView({ container }) {
   };
   loadDashboard();
   mountInstallBanner(container);
+
+  /* ---- Revision: one clear daily call to action, only if notebooks exist ---- */
+  loadSummary().then(s => {
+    const el = $('[data-rev-home]', container);
+    if (!el || !s.decks.length) return;
+    const waiting = s.due + Math.min(s.decks.reduce((n, d) => n + d.new, 0), 7);
+    el.hidden = false;
+    mount(el, html`<div class="rev-home-row">
+      <span class="tile-icon">${icon('target')}</span>
+      <div class="row-main"><div class="row-title">${s.doneToday ? t('revise.homeDone') : waiting ? t('revise.homeTitle', { n: Math.min(waiting, 10) }) : t('revise.nothingTitle')}</div>
+        <div class="row-sub">${t('revise.streakLabelFull', { n: s.streak })}${s.due ? ` · ${t('revise.homeDue', { n: s.due })}` : ''}</div></div>
+      <a class="btn ${s.doneToday ? '' : 'btn-primary'}" href="#/revise${waiting && !s.doneToday ? '?start=1' : ''}">${s.doneToday ? t('revise.homeOpen') : t('revise.homeCta')}</a>
+    </div>`);
+  }).catch(() => {});
 
   /* ---- AI points ---- */
   (async () => {

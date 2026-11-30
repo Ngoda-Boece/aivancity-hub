@@ -1,0 +1,67 @@
+// Importe les cartes de révision d'un carnet (cartes.json, hors dépôt) pour un étudiant.
+//   node scripts/import-cartes.mjs --email prenom.nom@aivancity.education --deck mlops \
+//     --title "MLOps" --file "<_Carnet>\cartes.json" [--remote | --local]
+// Sans --remote ni --local : écrit dans DATA_DIR/decks.json (serveur Node).
+// Les autres carnets de l'étudiant sont conservés ; l'historique de révision n'est pas touché.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { wrangler, arg, BACKEND } from './wrangler.mjs';
+
+const email = String(arg('email', '')).toLowerCase();
+const deck = String(arg('deck', '')).toLowerCase();
+const title = String(arg('title', deck));
+const file = arg('file');
+if (!/^[^@\s]+@[^@\s]+$/.test(email) || !/^[a-z0-9-]{2,64}$/.test(deck) || !file || file === true) {
+  console.error('Usage : --email <adresse> --deck <id> --title <titre> --file <cartes.json> [--remote|--local]');
+  process.exit(1);
+}
+
+const TYPES = new Set(['qcm', 'vrai_faux', 'trous', 'association', 'explication']);
+const cards = JSON.parse(fs.readFileSync(file, 'utf8'));
+const errors = [];
+const ids = new Set();
+for (const c of cards) {
+  if (!/^[a-z0-9-]{6,64}$/.test(c.id || '') || ids.has(c.id)) errors.push(`${c.id} : identifiant`);
+  ids.add(c.id);
+  if (!TYPES.has(c.type)) errors.push(`${c.id} : type`);
+  if (!c.question || !c.explication || c.reponse === undefined || !c.source?.document) errors.push(`${c.id} : champ manquant`);
+  if (c.type === 'qcm' && !(Array.isArray(c.choix) && Number.isInteger(c.reponse) && c.reponse < c.choix.length)) errors.push(`${c.id} : QCM`);
+}
+if (errors.length) { console.error(`Cartes refusées :\n${errors.join('\n')}`); process.exit(1); }
+
+const keep = ['id', 'session', 'type', 'question', 'choix', 'reponse', 'explication', 'source', 'difficulte', 'statut', 'version'];
+const slim = cards.map(c => Object.fromEntries(keep.filter(k => c[k] !== undefined).map(k => [k, c[k]])));
+const entry = { title, importedAt: new Date().toISOString(), cards: slim };
+const summary = `${slim.length} cartes, ${new Set(slim.map(c => c.session)).size} séances, carnet « ${title} » (${deck})`;
+const target = arg('remote') ? '--remote' : arg('local') ? '--local' : null;
+
+if (!target) {
+  const dataDir = process.env.DATA_DIR || path.join(BACKEND, 'data');
+  const f = path.join(dataDir, 'decks.json');
+  const all = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : { users: {} };
+  all.users ||= {};
+  all.users[email] ||= { decks: {} };
+  all.users[email].decks[deck] = entry;
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(f, JSON.stringify(all, null, 2));
+  console.log(`Importé dans ${f} : ${summary}.`);
+} else {
+  const q = s => `'${String(s).replace(/'/g, "''")}'`;
+  // Merge with the student's other notebooks already in D1.
+  const out = wrangler(['d1', 'execute', 'aivancity-hub', target, '--json', '--command', `SELECT value FROM kv WHERE ns='decks' AND key=${q(email)}`], { quiet: true });
+  const row = JSON.parse(out)[0]?.results?.[0];
+  const current = row ? JSON.parse(row.value) : { decks: {} };
+  current.decks ||= {};
+  current.decks[deck] = entry;
+  const sql = `INSERT INTO kv (ns, key, value, updated) VALUES ('decks', ${q(email)}, ${q(JSON.stringify(current))}, ${Date.now()})
+ON CONFLICT(ns, key) DO UPDATE SET value = excluded.value, updated = excluded.updated;\n`;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-cartes-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'import.sql'), sql);
+    wrangler(['d1', 'execute', 'aivancity-hub', target, '--yes', '--file', path.join(dir, 'import.sql')], { quiet: true });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  console.log(`Importé dans D1 (${target.slice(2)}) : ${summary}.`);
+}

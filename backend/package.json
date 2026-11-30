@@ -18,7 +18,8 @@
     "import": "node scripts/import-academics.mjs",
     "backup": "node scripts/backup.mjs",
     "restore": "node scripts/restore.mjs",
-    "restore:test": "node scripts/restore.mjs --test"
+    "restore:test": "node scripts/restore.mjs --test",
+    "import:cartes": "node scripts/import-cartes.mjs"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

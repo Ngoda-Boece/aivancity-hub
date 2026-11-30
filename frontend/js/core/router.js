@@ -6,6 +6,7 @@ export const NAV = [
   { path: '/schedule', view: 'schedule', label: 'nav.schedule', icon: 'calendar', dock: true },
   { path: '/assistant', view: 'assistant', label: 'nav.assistant', icon: 'sparkles', dock: true },
   { path: '/studies', view: 'studies', label: 'nav.studies', icon: 'cap' },
+  { path: '/revise', view: 'revise', label: 'nav.revise', icon: 'target' },
   { path: '/campus', view: 'campus', label: 'nav.campus', icon: 'map', dock: true },
   { path: '/career', view: 'career', label: 'nav.career', icon: 'briefcase' },
   { path: '/life', view: 'life', label: 'nav.life', icon: 'party' },
