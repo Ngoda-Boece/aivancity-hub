@@ -68,8 +68,21 @@ if (!target) {
   const current = row ? JSON.parse(row.value) : { decks: {} };
   current.decks ||= {};
   current.decks[deck] = entry;
-  const sql = `INSERT INTO kv (ns, key, value, updated) VALUES ('decks', ${q(email)}, ${q(JSON.stringify(current))}, ${Date.now()})
-ON CONFLICT(ns, key) DO UPDATE SET value = excluded.value, updated = excluded.updated;\n`;
+  // D1 refuses SQL statements over 100 KB: the value is built in a staging row
+  // (ns « decks-import ») by chunks of 60 KB, then copied in one statement, so
+  // the student's row is never left half-written.
+  const json = JSON.stringify(current);
+  const chunks = json.match(/[\s\S]{1,60000}/g);
+  const now = Date.now();
+  const stage = `ns = 'decks-import' AND key = ${q(email)}`;
+  const sql = [
+    `DELETE FROM kv WHERE ${stage};`,
+    `INSERT INTO kv (ns, key, value, updated) VALUES ('decks-import', ${q(email)}, ${q(chunks[0])}, ${now});`,
+    ...chunks.slice(1).map(c => `UPDATE kv SET value = value || ${q(c)} WHERE ${stage};`),
+    `INSERT INTO kv (ns, key, value, updated) SELECT 'decks', key, value, ${now} FROM kv WHERE ${stage} AND json_valid(value)
+ON CONFLICT(ns, key) DO UPDATE SET value = excluded.value, updated = excluded.updated;`,
+    `DELETE FROM kv WHERE ${stage};`,
+  ].join('\n') + '\n';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-cartes-'));
   try {
     fs.writeFileSync(path.join(dir, 'import.sql'), sql);
