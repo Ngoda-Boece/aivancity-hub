@@ -1,4 +1,5 @@
 import { html, mount, $, on } from '../core/dom.js';
+import { toast } from '../components/toast.js';
 import { mountInstallBanner } from '../components/install.js';
 import { icon } from '../core/icons.js';
 import { t, pick } from '../core/i18n.js';
@@ -38,9 +39,12 @@ export default function homeView({ container }) {
       <section class="card b-5">
         <div class="card-head"><h2>${t('home.todo')}</h2><span class="badge" data-todo-count></span></div>
         <form class="todo-add" data-todo-form>
-          <input class="input" name="title" placeholder="${t('home.todoPh')}" maxlength="140" aria-label="${t('home.todoPh')}">
-          <input class="input" name="due" type="date" aria-label="${t('home.todoDue')}">
+          <input class="input" name="title" placeholder="${t('home.todoPh')}" maxlength="140" aria-label="${t('home.todoPh')}" enterkeyhint="done" autocomplete="off">
           <button class="btn btn-primary icon-btn" aria-label="${t('common.add')}">${icon('plus')}</button>
+          <div class="todo-due">
+            <button class="chip-btn" type="button" data-due-toggle aria-expanded="false">${icon('calendar')}<span data-due-label>${t('home.todoAddDue')}</span></button>
+            <input class="input" name="due" type="date" aria-label="${t('home.todoDue')}" hidden>
+          </div>
         </form>
         <ul class="todo-list" data-todos></ul>
         <div class="card-sub-head"><span class="eyebrow">${t('home.deadlines')}</span><span data-deadline-badge></span></div>
@@ -53,7 +57,7 @@ export default function homeView({ container }) {
       </section>
 
       <section class="card b-4">
-        <div class="card-head"><h2>${t('home.events')}</h2><a class="more" href="#/life">${t('common.seeAll')} ${icon('arrowRight')}</a></div>
+        <div class="card-head"><h2>${t('home.events')} <span data-events-demo></span></h2><a class="more" href="#/life">${t('common.seeAll')} ${icon('arrowRight')}</a></div>
         <div data-events>${skeletonRows(2)}</div>
       </section>
 
@@ -75,28 +79,60 @@ export default function homeView({ container }) {
     $('[data-todo-count]', container).textContent = open ? t('home.todoOpen', { n: open }) : '';
     mount(todosEl, todos.length ? todos.map(td => html`
       <li class="todo ${td.done ? 'done' : ''}">
-        <button class="todo-check" data-toggle="${td.id}" aria-label="${t('home.todoToggle')}" aria-pressed="${td.done}">${icon(td.done ? 'check2' : 'circle')}</button>
+        <button class="todo-check" data-toggle="${td.id}" aria-label="${t('home.todoToggle')}" aria-pressed="${td.done}"><span class="todo-box">${icon('check')}</span></button>
         <span class="todo-title">${td.title}</span>
         ${td.due ? html`<span class="badge ${!td.done && td.due < f.dayKey(new Date()) ? 'badge-danger' : ''}">${f.dayMonth(td.due + 'T12:00:00')}</span>` : ''}
         <button class="btn btn-ghost icon-btn btn-sm" data-remove="${td.id}" aria-label="${t('common.delete')}">${icon('x')}</button>
       </li>`) : html`<li class="todo-empty muted">${t('home.todoEmpty')}</li>`);
   };
   renderTodos();
-  $('[data-todo-form]', container).addEventListener('submit', e => {
+  const todoForm = $('[data-todo-form]', container);
+  const dueToggle = $('[data-due-toggle]', todoForm);
+  const dueLabel = () => { $('[data-due-label]', todoForm).textContent = todoForm.due.value ? f.dayMonth(todoForm.due.value + 'T12:00:00') : t('home.todoAddDue'); };
+  const showDue = open => {
+    todoForm.due.hidden = !open;
+    dueToggle.hidden = open;
+    dueToggle.setAttribute('aria-expanded', String(open));
+  };
+  dueToggle.addEventListener('click', () => { showDue(true); todoForm.due.focus(); todoForm.due.showPicker?.(); });
+  todoForm.due.addEventListener('change', () => { dueLabel(); showDue(false); });
+  todoForm.due.addEventListener('blur', () => { if (!todoForm.due.value) showDue(false); });
+  todoForm.addEventListener('submit', e => {
     e.preventDefault();
-    const form = e.currentTarget;
-    const title = form.title.value.trim();
-    if (!title) return form.title.focus();
+    const title = todoForm.title.value.trim();
+    if (!title) return todoForm.title.focus();
     const todos = storage.get(todoKey, []);
-    todos.unshift({ id: crypto.randomUUID(), title, due: form.due.value || null, done: false });
+    todos.unshift({ id: crypto.randomUUID(), title, due: todoForm.due.value || null, done: false });
     storage.set(todoKey, todos.slice(0, 100));
-    form.reset();
+    todoForm.reset();
+    dueLabel();
+    showDue(false);
     renderTodos();
+    todosEl.firstElementChild?.classList.add('is-new');
+    todoForm.title.focus();
   });
   on(todosEl, 'click', '[data-toggle],[data-remove]', (_e, btn) => {
     let todos = storage.get(todoKey, []);
-    if (btn.dataset.toggle) todos = todos.map(x => (x.id === btn.dataset.toggle ? { ...x, done: !x.done } : x));
-    else todos = todos.filter(x => x.id !== btn.dataset.remove);
+    if (btn.dataset.toggle) {
+      const wasDone = todos.find(x => x.id === btn.dataset.toggle)?.done;
+      todos = todos.map(x => (x.id === btn.dataset.toggle ? { ...x, done: !x.done } : x));
+      if (!wasDone) navigator.vibrate?.(12);
+    } else {
+      const index = todos.findIndex(x => x.id === btn.dataset.remove);
+      const [removed] = todos.splice(index, 1);
+      if (removed) {
+        toast(t('home.todoRemoved'), {
+          timeout: 5000,
+          action: { label: t('common.undo'), onClick: () => {
+            const list = storage.get(todoKey, []);
+            if (list.some(x => x.id === removed.id)) return;
+            list.splice(Math.min(index, list.length), 0, removed);
+            storage.set(todoKey, list);
+            renderTodos();
+          } },
+        });
+      }
+    }
     todos.sort((a, b) => a.done - b.done);
     storage.set(todoKey, todos);
     renderTodos();
@@ -181,7 +217,9 @@ export default function homeView({ container }) {
       mount($('[data-events]', container), d.events.length ? html`<div class="rows">${d.events.slice(0, 3).map(ev => html`
         <a class="row" href="#/life"><div class="date-tile"><b>${f.dayNum(ev.start)}</b><span>${f.monthShort(ev.start)}</span></div>
           <div class="row-main"><div class="row-title">${ev.title}</div><div class="row-sub">${f.weekday(ev.start, 'short')} ${f.time(ev.start)} · ${ev.location || ''}</div></div></a>`)}</div>
-        ${d.eventsDemo ? html`<div style="margin-top:8px">${demoBadge()}</div>` : ''}` : emptyState('party', t('home.noEvents'), ''));
+` : emptyState('party', t('home.noEvents'), ''));
+      // Example events are flagged in the title, before reading, not after the list.
+      mount($('[data-events-demo]', container), d.eventsDemo && d.events.length ? demoBadge() : '');
 
       const ann = d.announcements?.[0];
       if (ann && !storage.get(userKey(`ann:${ann.id}`))) {
@@ -205,8 +243,9 @@ export default function homeView({ container }) {
     const el = $('[data-points]', container);
     const cfg = state.campus?.aipoints || { levels: [] };
     if (!state.capabilities.aipoints) {
+      el.classList.add('is-empty');
       mount(el, html`<span class="eyebrow" style="color:var(--lime-ink)">AI Points</span>
-        <div class="stat-value" style="margin-top:16px">—</div><p class="muted" style="margin-top:8px">${t('points.notConfigured')}</p>
+        <div class="points-empty">${icon('trophy')}<p class="muted">${t('points.notConfigured')}</p></div>
         <a class="more-link" href="#/life#points">${t('points.howTo')} ${icon('arrowRight')}</a>`);
       return;
     }

@@ -25,7 +25,13 @@ function stringify(value) {
 
 export function html(strings, ...values) {
   let out = strings[0];
-  for (let i = 0; i < values.length; i++) out += stringify(values[i]) + strings[i + 1];
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    // aria-pressed="${bool}" and friends must read "true"/"false" for screen readers
+    // (elsewhere a boolean still renders nothing, so ${cond && html`…`} keeps working).
+    const ariaBool = typeof v === 'boolean' && /\saria-[\w-]+="$/.test(strings[i]);
+    out += (ariaBool ? String(v) : stringify(v)) + strings[i + 1];
+  }
   return new SafeHtml(out);
 }
 

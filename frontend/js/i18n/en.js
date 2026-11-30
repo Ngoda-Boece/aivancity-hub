@@ -5,7 +5,7 @@ export default {
   common: {
     add: 'Add', all: 'All', back: 'Back', cancel: 'Cancel', close: 'Close', confirm: 'Confirm',
     copied: 'Copied to clipboard', copy: 'Copy', delete: 'Delete', optional: 'optional',
-    retry: 'Retry', seeAll: 'See all', skip: 'Skip to content',
+    retry: 'Retry', undo: 'Undo', seeAll: 'See all', skip: 'Skip to content',
     demo: 'Demo', demoHint: 'Sample data: connect your sources in Settings to see your real information.',
   },
   errors: {
@@ -51,7 +51,7 @@ export default {
     nothingSoon: 'Nothing planned', nothingSoonHint: 'No classes in the next 7 days.',
     today: 'Today', freeDay: 'Free day', freeDayHint: 'A good moment to move your projects forward.',
     todo: 'My tasks', todoPh: 'Add a task…', todoDue: 'Due date', todoEmpty: 'Nothing to do. Add a task above.',
-    todoOpen: ({ n }) => `${n} open`, todoToggle: 'Mark as done',
+    todoOpen: ({ n }) => `${n} open`, todoToggle: 'Mark as done', todoAddDue: 'Due date', todoRemoved: 'Task deleted.',
     deadlines: 'Course deadlines', noDeadlines: 'No upcoming deadlines.',
     events: 'Coming up', noEvents: 'No events planned', shortcuts: 'Shortcuts', connect: 'Connect',
   },
@@ -214,5 +214,8 @@ export default {
       macSafari: ['File menu → “Add to Dock”.', 'The Hub then opens in its own window.'],
       desktopFirefox: ['Firefox on desktop cannot install web apps.', 'Open the Hub in Chrome, Edge or Brave to install it.'],
     },
+  },
+  net: {
+    offlineTitle: 'Offline.', offlineBody: 'What you see may be out of date; everything refreshes when the network is back.', back: 'Back online, data refreshed.',
   },
 };

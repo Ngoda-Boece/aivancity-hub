@@ -1,5 +1,6 @@
 import { html, mount, $, $$, initials } from './core/dom.js';
 import { openInstallGuide } from './components/install.js';
+import { watchConnectivity, enablePullToRefresh } from './core/connectivity.js';
 import { isStandalone } from './core/pwa.js';
 import { icon } from './core/icons.js';
 import { t, getLang, setLang } from './core/i18n.js';
@@ -159,6 +160,9 @@ async function boot() {
       window.scrollTo({ top: 0 });
     },
   });
+  // Network back → refresh the current screen; installed app → pull to refresh.
+  watchConnectivity(() => state.user && rerender());
+  enablePullToRefresh(() => rerender());
 }
 
 boot();

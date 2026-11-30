@@ -4,7 +4,7 @@ export default {
   common: {
     add: 'Ajouter', all: 'Tout', back: 'Retour', cancel: 'Annuler', close: 'Fermer', confirm: 'Confirmer',
     copied: 'Copié dans le presse-papiers', copy: 'Copier', delete: 'Supprimer', optional: 'facultatif',
-    retry: 'Réessayer', seeAll: 'Tout voir', skip: 'Aller au contenu',
+    retry: 'Réessayer', undo: 'Annuler', seeAll: 'Tout voir', skip: 'Aller au contenu',
     demo: 'Démo', demoHint: 'Données d’exemple : connectez vos sources dans Paramètres pour voir vos vraies informations.',
   },
   errors: {
@@ -50,7 +50,7 @@ export default {
     nothingSoon: 'Rien de prévu', nothingSoonHint: 'Aucun cours dans les 7 prochains jours.',
     today: 'Aujourd’hui', freeDay: 'Journée libre', freeDayHint: 'Profitez-en pour avancer sur vos projets.',
     todo: 'Mes tâches', todoPh: 'Ajouter une tâche…', todoDue: 'Échéance', todoEmpty: 'Rien à faire. Ajoutez une tâche ci-dessus.',
-    todoOpen: ({ n }) => `${n} à faire`, todoToggle: 'Marquer comme faite',
+    todoOpen: ({ n }) => `${n} à faire`, todoToggle: 'Marquer comme faite', todoAddDue: 'Échéance', todoRemoved: 'Tâche supprimée.',
     deadlines: 'Échéances des cours', noDeadlines: 'Aucune échéance à venir.',
     events: 'À venir', noEvents: 'Aucun événement prévu', shortcuts: 'Raccourcis', connect: 'Connecter',
   },
@@ -213,5 +213,8 @@ export default {
       macSafari: ['Menu Fichier → « Ajouter au Dock ».', 'Le Hub s’ouvre ensuite dans sa propre fenêtre.'],
       desktopFirefox: ['Firefox sur ordinateur ne sait pas installer d’application web.', 'Ouvrez le Hub dans Chrome, Edge ou Brave pour l’installer.'],
     },
+  },
+  net: {
+    offlineTitle: 'Hors ligne.', offlineBody: 'Les informations affichées peuvent dater ; tout se met à jour dès le retour du réseau.', back: 'De nouveau en ligne, données à jour.',
   },
 };
