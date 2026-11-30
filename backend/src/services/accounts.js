@@ -6,6 +6,7 @@ const { promisify } = require('util');
 const config = require('../config');
 const { JsonStore } = require('./store');
 const { isWorker } = require('../lib/runtime');
+const counters = require('./counters');
 
 const scrypt = promisify(crypto.scrypt);
 const KEYLEN = 64;
@@ -23,8 +24,11 @@ const LOCK_MS = 15 * 60 * 1000;
 const accounts = new JsonStore(path.join(config.dataDir, 'accounts.json'), 'accounts');
 if (!isWorker) process.on('exit', () => accounts.flush());
 
-/** Failed sign-ins per address, in memory: 5 failures lock the address for 15 min. */
-const failures = new Map();
+/**
+ * Failed sign-ins per address, shared by every instance (counters.js):
+ * 5 failures within a 15-minute window lock the address until the window ends.
+ */
+const failKey = email => `fail:${email}`;
 
 async function hashPassword(password) {
   const salt = crypto.randomBytes(16);
@@ -44,19 +48,13 @@ function find(email) {
   return accounts.data.users[email.toLowerCase()] || null;
 }
 
-function lockedFor(email) {
-  const f = failures.get(email);
-  if (!f || !f.lockedUntil) return 0;
-  const left = f.lockedUntil - Date.now();
-  if (left <= 0) { failures.delete(email); return 0; }
-  return left;
+async function lockedFor(email) {
+  const { count, resetAt } = await counters.peek(failKey(email), LOCK_MS);
+  return count >= MAX_FAILURES ? Math.max(1000, resetAt - Date.now()) : 0;
 }
 
-function recordFailure(email) {
-  const f = failures.get(email) || { count: 0, lockedUntil: 0 };
-  f.count++;
-  if (f.count >= MAX_FAILURES) { f.lockedUntil = Date.now() + LOCK_MS; f.count = 0; }
-  failures.set(email, f);
+async function recordFailure(email) {
+  await counters.hit(failKey(email), LOCK_MS);
 }
 
 function sameText(a, b) {
@@ -92,13 +90,13 @@ function mayCreate(key, invite) {
  */
 async function signIn(email, password, name, invite) {
   const key = email.toLowerCase();
-  const wait = lockedFor(key);
+  const wait = await lockedFor(key);
   if (wait) return { status: 'locked', retryAfterMs: wait };
 
   const existing = find(key);
   if (!existing) {
     if (!mayCreate(key, invite)) {
-      recordFailure(key);
+      await recordFailure(key);
       return { status: signupPolicy() === 'invite' ? 'invite_required' : 'signup_closed' };
     }
     const now = new Date().toISOString();
@@ -111,10 +109,10 @@ async function signIn(email, password, name, invite) {
   }
 
   if (await checkPassword(password, existing.hash)) {
-    failures.delete(key);
+    await counters.reset(failKey(key));
     return { status: 'ok', account: existing };
   }
-  recordFailure(key);
+  await recordFailure(key);
   return { status: 'wrong' };
 }
 
@@ -147,7 +145,7 @@ function remove(email) {
   const key = email.toLowerCase();
   if (!accounts.data.users[key]) return false;
   delete accounts.data.users[key];
-  failures.delete(key);
+  counters.reset(failKey(key)).catch(() => {});
   accounts.flush();
   return true;
 }

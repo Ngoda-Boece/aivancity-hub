@@ -257,7 +257,7 @@ export default function settingsView({ container }) {
         ${['morning', 'deadlines', 'changes'].map(k => html`
         <label class="setting-row" style="cursor:pointer">
           <div><b>${t(`settings.notif${k[0].toUpperCase()}${k.slice(1)}`)}</b></div>
-          <input type="checkbox" name="${k}" ${p[k] ? 'checked' : ''} style="width:20px;height:20px">
+          <input type="checkbox" name="${k}" ${p[k] ? 'checked' : ''} style="width:24px;height:24px;flex-shrink:0">
         </label>`)}
       </form>
       <p class="faint" style="font-size:var(--fs-xs);margin-top:8px">${t('settings.notifDevices', { n: push.devices.length })}${push.devices.length ? ` : ${push.devices.map(d => d.label || '?').join(', ')}` : ''}</p>`);

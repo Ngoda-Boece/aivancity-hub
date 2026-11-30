@@ -146,6 +146,8 @@ frontend/
 - La connexion Microsoft n'accepte que le GUID du tenant de l'école (`MS_TENANT_ID`). L'id_token est vérifié (`tid`, `iss`, `aud`) et l'identité est le userPrincipalName.
 - La synchronisation Blackboard est réservée aux adresses de `ADMIN_EMAILS`.
 - Les abonnements push ne sont acceptés que vers les services de push connus (Google, Mozilla, Apple, Microsoft).
+- Les limites de débit et le verrouillage après 5 échecs de connexion utilisent des compteurs partagés dans D1 (table `counters`, incrément atomique) : ils tiennent même quand Cloudflare lance plusieurs instances du Worker.
+- nodemailer (envoi SMTP) n'est pas inclus dans la version Workers ; `npm audit` : 0 vulnérabilité (30/11/2026).
 
 ## Sauvegardes
 

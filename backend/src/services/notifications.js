@@ -29,7 +29,9 @@ function record(email) {
 }
 
 function save(email, r) {
-  pushStore.set(email.toLowerCase(), r.subs.length ? r : null);
+  // Keep the record while there is a device OR a non-default setting (chosen before enabling a device).
+  const customPrefs = JSON.stringify(r.prefs) !== JSON.stringify(DEFAULT_PREFS);
+  pushStore.set(email.toLowerCase(), r.subs.length || customPrefs ? r : null);
 }
 
 function publicState(email) {
@@ -68,7 +70,7 @@ function setPrefs(email, prefs) {
     deadlines: Boolean(prefs.deadlines),
     changes: Boolean(prefs.changes),
   };
-  if (r.subs.length) save(email, r);
+  save(email, r);
   return r.prefs;
 }
 

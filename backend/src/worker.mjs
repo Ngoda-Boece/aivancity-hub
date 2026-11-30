@@ -10,11 +10,13 @@ import appModule from './app.js';
 import storeModule from './services/store.js';
 import notificationsModule from './services/notifications.js';
 import backupModule from './services/backup.js';
+import countersModule from './services/counters.js';
 
 const { createApp } = appModule;
 const { JsonStore } = storeModule;
 const { runNotifications } = notificationsModule;
 const { dailyBackup } = backupModule;
+const { purgeExpired } = countersModule;
 
 const PORT = 8787;
 createApp().listen(PORT);
@@ -41,6 +43,7 @@ export default {
       const result = await runNotifications(Date.now());
       await exclusive(() => JsonStore.persistAll());
       if (result.sent) console.log(`[cron] ${result.sent} notification(s) envoyée(s)`);
+      await purgeExpired(env.DB).catch(err => console.warn('[counters] purge:', err.message));
       // Daily backup between 03:00 and 03:05 UTC (dailyBackup is idempotent per day).
       const now = new Date(event.scheduledTime || Date.now());
       if (now.getUTCHours() === 3 && now.getUTCMinutes() < 5) {

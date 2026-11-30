@@ -56,6 +56,14 @@ test('deadline reminders the day before and 3 h before, once each', async () => 
   assert.match(h3.find(n => n.key.startsWith('d:')).message.title, /dans 3 h/);
 });
 
+test('settings chosen before enabling a device are kept', () => {
+  const { setPrefs, publicState } = require('../src/services/notifications');
+  setPrefs('marie.curie@aivancity.education', { courseBefore: 30, morning: false, deadlines: true, changes: false });
+  const s = publicState('marie.curie@aivancity.education');
+  assert.equal(s.prefs.courseBefore, 30);
+  assert.equal(s.prefs.morning, false);
+});
+
 test('already-sent reminders are not repeated', async () => {
   const r = fresh();
   const first = await planFor(EMAIL, r, Date.parse('2026-12-01T07:46:00Z'));

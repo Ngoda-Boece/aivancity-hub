@@ -1,9 +1,13 @@
 /* Aivancity Hub — service worker: offline shell, push notifications. */
-const VERSION = 'hub-v1';
+const VERSION = 'hub-v2';
+// '/index.html' is not listed: the host redirects it to '/', and a redirected
+// response cannot answer a navigation (the browser would show its error page offline).
 const SHELL = [
-  '/', '/index.html', '/manifest.webmanifest',
+  '/', '/manifest.webmanifest',
   '/css/tokens.css', '/css/base.css', '/css/layout.css', '/css/components.css', '/css/views.css',
-  '/js/main.js', '/assets/favicon.svg', '/assets/icons/icon-192.png', '/assets/icons/badge-96.png',
+  // Every module, so that any screen opens offline.
+  '/js/components/bits.js', '/js/components/modal.js', '/js/components/palette.js', '/js/components/toast.js', '/js/core/api.js', '/js/core/dom.js', '/js/core/format.js', '/js/core/i18n.js', '/js/core/icons.js', '/js/core/markdown.js', '/js/core/pwa.js', '/js/core/router.js', '/js/core/session.js', '/js/core/state.js', '/js/core/theme.js', '/js/i18n/en.js', '/js/i18n/fr.js', '/js/main.js', '/js/views/assistant.js', '/js/views/campus.js', '/js/views/career.js', '/js/views/home.js', '/js/views/life.js', '/js/views/login.js', '/js/views/schedule.js', '/js/views/settings.js', '/js/views/studies.js',
+  '/assets/favicon.svg', '/assets/icons/icon-192.png', '/assets/icons/badge-96.png',
 ];
 
 self.addEventListener('install', event => {
@@ -26,19 +30,25 @@ self.addEventListener('fetch', event => {
   if (req.mode === 'navigate') {
     // Pages: network first, cached shell when offline.
     event.respondWith(fetch(req).then(res => {
-      const copy = res.clone();
-      caches.open(VERSION).then(c => c.put('/index.html', copy));
+      if (res.ok && !res.redirected && url.pathname === '/') {
+        const copy = res.clone();
+        caches.open(VERSION).then(c => c.put('/', copy));
+      }
       return res;
-    }).catch(() => caches.match('/index.html')));
+    }).catch(async () => (await caches.match('/')) || Response.error()));
     return;
   }
 
-  // Static files: cache, refreshed in the background.
+  // Static files: cache, refreshed in the background. The copy is taken
+  // synchronously, before the page starts reading the body.
   event.respondWith(caches.match(req).then(hit => {
     const network = fetch(req).then(res => {
-      if (res.ok && res.type === 'basic') caches.open(VERSION).then(c => c.put(req, res.clone()));
+      if (res.ok && res.type === 'basic' && !res.redirected) {
+        const copy = res.clone();
+        caches.open(VERSION).then(c => c.put(req, copy));
+      }
       return res;
-    }).catch(() => hit);
+    }).catch(() => hit || Response.error());
     return hit || network;
   }));
 });

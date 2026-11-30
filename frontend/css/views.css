@@ -77,7 +77,7 @@
 
 .date-tile { width: 44px; height: 48px; flex: none; border-radius: var(--radius); background: var(--surface-inverse); color: #fff; box-shadow: inset 0 2px 0 var(--gold-400); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
 .date-tile b { font: var(--fw-bold) 17px/1 var(--font-display); }
-.date-tile span { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 3px; opacity: 0.7; }
+.date-tile span { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 3px; opacity: 0.7; }
 
 /* ---------- Schedule ---------- */
 .week-nav button { display: inline-flex; align-items: center; }
@@ -286,7 +286,7 @@
 .event-date { width: 64px; padding: 10px 0; border-radius: var(--radius); background: var(--surface-inverse); color: #fff; box-shadow: inset 0 3px 0 var(--gold-400); display: flex; flex-direction: column; align-items: center; line-height: 1; }
 .event-date b { font: var(--fw-semibold) 1.6rem/1 var(--font-display); }
 .event-date span { font: var(--fw-bold) var(--fs-2xs)/1 var(--font-display); text-transform: uppercase; letter-spacing: var(--ls-caps); margin-top: 6px; color: var(--gold-300); }
-.event-date small { font-size: 10px; opacity: 0.6; margin-top: 4px; text-transform: capitalize; }
+.event-date small { font-size: 11px; opacity: 0.6; margin-top: 4px; text-transform: capitalize; }
 .event-main h3 { font-size: var(--fs-lg); margin: 8px 0 4px; }
 .event-main p { font-size: var(--fs-sm); }
 .event-meta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: var(--fs-sm); color: var(--ink-2); }
@@ -319,6 +319,9 @@
 /* ---------- Settings ---------- */
 .settings { display: flex; flex-direction: column; gap: 16px; max-width: 820px; }
 .profile-card { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.profile-card .row-main { min-width: 0; flex: 1 1 180px; }
+.profile-card .row-main p { overflow-wrap: anywhere; }
+@media (max-width: 560px) { .profile-card > .btn { flex: 1 1 100%; justify-content: center; } }
 .profile-card h2 { font-size: var(--fs-xl); }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .card-head + .setting-row { border-top: 0; padding-top: 0; }
@@ -328,3 +331,13 @@
 .howto summary { cursor: pointer; font-weight: var(--fw-semibold); color: var(--ink-2); }
 .howto summary:hover { color: var(--accent); }
 .howto ol { list-style: decimal; padding-left: 20px; margin-top: 10px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+
+/* Écrans tactiles : cibles d'au moins 40 px (tests mobiles du 30/11/2026). */
+@media (pointer: coarse) {
+  .segmented button { min-height: 40px; }
+  .card-head .more { min-height: 40px; display: inline-flex; align-items: center; padding: 0 4px; }
+  .topbar .brand { min-height: 40px; display: inline-flex; align-items: center; }
+  .settings input[type="checkbox"] { width: 24px; height: 24px; }
+  .btn-sm { height: 40px; }
+  .icon-btn.btn-sm { width: 40px; }
+}

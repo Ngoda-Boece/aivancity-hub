@@ -24,9 +24,12 @@
     "dotenv": "^16.4.5",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
-    "nodemailer": "^6.9.16"
+    "nodemailer": "^10.6.1"
   },
   "optionalDependencies": {
     "playwright": "^1.49.1"
+  },
+  "overrides": {
+    "qs": "^6.17.1"
   }
 }

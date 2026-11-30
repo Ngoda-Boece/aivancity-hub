@@ -2,36 +2,29 @@
 
 const { HttpError } = require('./http');
 const { isWorker } = require('./runtime');
+const counters = require('../services/counters');
 
 /**
- * Fixed-window in-memory rate limiter. Keyed by authenticated user when
- * available, otherwise by IP. Good enough for a single instance.
+ * Fixed-window rate limiter keyed by authenticated user when available,
+ * otherwise by IP. Counts are shared by every instance (D1 on Workers), so a
+ * burst spread over several Cloudflare instances is still limited.
  */
 function rateLimit({ windowMs, max, name = 'default' }) {
-  const hits = new Map();
-  let nextSweep = 0;
-
   return (req, res, next) => {
-    const key = `${name}:${req.user?.email || clientIp(req)}`;
-    const now = Date.now();
-    // Lazy sweep (no timer: Workers forbid timers outside a request).
-    if (now >= nextSweep) {
-      for (const [k, entry] of hits) if (entry.reset <= now) hits.delete(k);
-      nextSweep = now + windowMs;
-    }
-    let entry = hits.get(key);
-    if (!entry || entry.reset <= now) {
-      entry = { count: 0, reset: now + windowMs };
-      hits.set(key, entry);
-    }
-    entry.count++;
-    res.setHeader('RateLimit-Limit', max);
-    res.setHeader('RateLimit-Remaining', Math.max(0, max - entry.count));
-    if (entry.count > max) {
-      res.setHeader('Retry-After', Math.ceil((entry.reset - now) / 1000));
-      return next(new HttpError(429, 'rate_limited', 'Trop de requêtes, réessayez dans un instant.'));
-    }
-    next();
+    const key = `rl:${name}:${req.user?.email || clientIp(req)}`;
+    counters.hit(key, windowMs).then(({ count, resetAt }) => {
+      res.setHeader('RateLimit-Limit', max);
+      res.setHeader('RateLimit-Remaining', Math.max(0, max - count));
+      if (count > max) {
+        res.setHeader('Retry-After', Math.max(1, Math.ceil((resetAt - Date.now()) / 1000)));
+        return next(new HttpError(429, 'rate_limited', 'Trop de requêtes, réessayez dans un instant.'));
+      }
+      next();
+    }, err => {
+      // Never lock everyone out because the counter store is down: log and let through.
+      console.error('[rateLimit] counter unavailable:', err.message);
+      next();
+    });
   };
 }
 

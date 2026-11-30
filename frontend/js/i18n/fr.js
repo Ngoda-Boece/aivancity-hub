@@ -62,8 +62,8 @@ export default {
     allDay: 'Journée', location: 'Lieu', addToCalendar: 'Ajouter à mon agenda',
   },
   assistant: {
-    eyebrow: 'Propulsé par Mistral AI', lede: 'Six assistants spécialisés pour la vie étudiante, les études et la carrière.',
-    offTitle: 'Assistants indisponibles.', offBody: ' Le serveur n’a pas de clé Mistral (MISTRAL_API_KEY).', offShort: 'Assistant non configuré',
+    eyebrow: 'Assistants IA', lede: 'Six assistants spécialisés pour la vie étudiante, les études et la carrière.',
+    offTitle: 'Assistants indisponibles.', offBody: ' Le service IA n’est pas configuré sur ce serveur.', offShort: 'Assistant non configuré',
     resume: 'Reprendre', new: 'Nouvelle conversation', resetConfirm: 'Effacer cette conversation ? Elle n’est stockée que dans ce navigateur.',
     placeholder: ({ name }) => `Écrire à ${name}…`, send: 'Envoyer', stop: 'Arrêter',
     hint: 'Entrée pour envoyer · Maj+Entrée pour aller à la ligne · L’IA peut se tromper, vérifiez les informations importantes.',
