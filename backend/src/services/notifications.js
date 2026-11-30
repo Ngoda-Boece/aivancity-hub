@@ -206,9 +206,25 @@ async function planFor(email, r, now) {
 }
 
 /** Cron entry point: plans and sends every due notification. */
+/** Cron: tells the admins (ADMIN_EMAILS) about new ratings and messages, one push per run. */
+async function announceFeedback() {
+  const items = await require('./feedback').takeUnnotified();
+  if (!items.length || !config.adminEmails.length) return 0;
+  const ratings = items.filter(i => i.kind === 'rating');
+  const msgs = items.length - ratings.length;
+  const parts = [];
+  if (msgs) parts.push(`${msgs} message${msgs > 1 ? 's' : ''}`);
+  if (ratings.length) parts.push(`${ratings.length} avis (moyenne ${(ratings.reduce((s, r) => s + r.rating, 0) / ratings.length).toFixed(1).replace('.', ',')}/5)`);
+  const first = items.find(i => i.message)?.message || '';
+  const message = { title: `Retours : ${parts.join(' et ')}`, body: first.slice(0, 120) || 'Voir avec npm run retours.', tag: 'hub-feedback', url: '/#/settings' };
+  let sent = 0;
+  for (const email of config.adminEmails) sent += (await notifyUser(email, message, { urgency: 'low', ttl: 24 * 3600, topic: 'hub-feedback' })).sent;
+  return sent;
+}
+
 async function runNotifications(now = Date.now()) {
   if (!config.vapid.publicKey || !config.vapid.privateKey) return { users: 0, sent: 0 };
-  let total = 0;
+  let total = await announceFeedback().catch(err => { console.warn('[feedback] announce:', err.message); return 0; });
   const users = Object.keys(pushStore.data.users);
   for (const email of users) {
     const r = record(email);

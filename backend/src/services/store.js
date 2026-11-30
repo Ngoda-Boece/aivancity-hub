@@ -124,10 +124,71 @@ class JsonStore {
     for (const key of removed) this.snap.delete(key);
   }
 
+  /**
+   * Workers: load only the given keys (the student of this request) instead of
+   * every row. Rows of other students are forgotten from memory, never deleted
+   * in D1: a row with unsaved changes, a pending delete, or a key still used by
+   * a request in flight is kept.
+   */
+  async hydrateKeys(db, keys) {
+    this.db = db;
+    const want = new Set(keys.filter(Boolean).map(k => String(k).toLowerCase()));
+    for (const key of Object.keys(this.data.users)) {
+      if (want.has(key) || JsonStore.inUse.has(`${this.ns}:${key}`)) continue;
+      if (JSON.stringify(this.data.users[key]) === this.snap.get(key)) {
+        delete this.data.users[key];
+        this.snap.delete(key);
+      }
+    }
+    if (!want.size) return;
+    const list = [...want];
+    const { results } = await db.prepare(`SELECT key, value FROM kv WHERE ns = ? AND key IN (${list.map(() => '?').join(', ')})`)
+      .bind(this.ns, ...list).all();
+    const fresh = new Map(results.map(r => [r.key, r.value]));
+    for (const key of list) {
+      const dirty = key in this.data.users && JSON.stringify(this.data.users[key]) !== this.snap.get(key);
+      const pendingDelete = this.snap.has(key) && !(key in this.data.users);
+      if (dirty || pendingDelete) continue; // local changes win until persisted
+      if (fresh.has(key)) {
+        this.data.users[key] = JSON.parse(fresh.get(key));
+        this.snap.set(key, fresh.get(key));
+      } else {
+        delete this.data.users[key];
+        this.snap.delete(key);
+      }
+    }
+  }
+
+  /**
+   * Workers: load what one request needs.
+   * scope = { email, sid, loginEmail, full: true | ['store', …] }.
+   * Returns a release() to call once the request's changes are persisted.
+   */
+  static async hydrateScope(db, scope) {
+    const held = [];
+    await Promise.all([...JsonStore.all].map(s => {
+      if (scope.full === true || (Array.isArray(scope.full) && scope.full.includes(s.ns))) return s.hydrate(db);
+      const keys = s.ns === 'revoked' ? [scope.sid] : s.ns === 'accounts' ? [scope.email, scope.loginEmail] : [scope.email];
+      for (const k of keys.filter(Boolean)) {
+        const id = `${s.ns}:${String(k).toLowerCase()}`;
+        JsonStore.inUse.set(id, (JsonStore.inUse.get(id) || 0) + 1);
+        held.push(id);
+      }
+      return s.hydrateKeys(db, keys);
+    }));
+    return () => {
+      for (const id of held) {
+        const n = (JsonStore.inUse.get(id) || 1) - 1;
+        if (n <= 0) JsonStore.inUse.delete(id); else JsonStore.inUse.set(id, n);
+      }
+    };
+  }
+
   static async hydrateAll(db) { await Promise.all([...JsonStore.all].map(s => s.hydrate(db))); }
   static async persistAll() { await Promise.all([...JsonStore.all].map(s => s.persist())); }
 }
 JsonStore.all = new Set();
+JsonStore.inUse = new Map(); // "ns:key" → number of requests in flight using it
 
 const store = new JsonStore(path.join(config.dataDir, 'store.json'), 'store');
 if (!isWorker) process.on('exit', () => store.flush());

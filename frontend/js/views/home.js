@@ -4,6 +4,7 @@ import { cachedTodos, loadTodos, onTodosChange, pendingCount, addTodo, toggleTod
 import { mountInstallBanner } from '../components/install.js';
 import { loadSummary } from '../core/revision.js';
 import { mountSetupCard } from '../components/setup.js';
+import { maybeAskRating } from '../components/feedback.js';
 import { icon } from '../core/icons.js';
 import { t, pick } from '../core/i18n.js';
 import { state, storage, userKey } from '../core/state.js';
@@ -49,6 +50,7 @@ export default function homeView({ container }) {
 
       <section class="card b-12 setup-card" data-setup-card hidden></section>
       <section class="card b-12 rev-home" data-rev-home hidden></section>
+      <div data-rate-ask style="display:contents"></div>
 
       <section class="card b-7">
         <div class="card-head"><h2>${t('home.today')}</h2><span data-src></span><a class="more" href="#/schedule">${t('common.seeAll')} ${icon('arrowRight')}</a></div>
@@ -256,6 +258,7 @@ export default function homeView({ container }) {
 
   /* ---- Bien démarrer, until the student has connected what he can ---- */
   mountSetupCard($('[data-setup-card]', container)).catch(() => {});
+  maybeAskRating($('[data-rate-ask]', container)).catch(() => {});
 
   /* ---- Revision: one clear daily call to action, only if notebooks exist ---- */
   loadSummary().then(s => {

@@ -28,6 +28,7 @@ function createApp() {
 
   api.get('/health', (_req, res) => res.json({ ok: true, runtime: isWorker ? 'workers' : 'node' }));
   api.use(require('./routes/auth'));
+  api.use(require('./routes/feedback').errors);
 
   api.use(requireAuth);
   api.use(require('./routes/me'));
@@ -39,6 +40,7 @@ function createApp() {
   api.use(require('./routes/jobs'));
   api.use(require('./routes/sync'));
   api.use(require('./routes/push'));
+  api.use(require('./routes/feedback'));
 
   api.use(notFound);
   app.use('/api', api);

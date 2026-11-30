@@ -162,6 +162,18 @@ export default {
     howTo: 'Comment gagner des points', redeem: 'Demander',
     redeemBody: ({ name, reward, pts }) => `Bonjour,\n\nJe souhaite échanger ${pts} AI Points contre : ${reward}.\n\nMerci,\n${name}`,
   },
+  feedback: {
+    rateTitle: 'Donner mon avis', rateLede: 'Une note de 1 à 5 et, si tu veux, un mot sur ce qui te plaît ou te gêne. Ça nous aide à savoir quoi améliorer.',
+    ratingLabel: 'Ta note sur 5', star: ({ n }) => `${n} sur 5`, pickStar: 'Choisis d’abord une note.',
+    comment: 'Un commentaire (facultatif)', commentPh: 'Ce qui te plaît, ce qui manque…', rateSend: 'Envoyer mon avis',
+    thanksRating: 'Merci pour ton avis !',
+    teamTitle: 'Écrire à l’équipe', teamLede: 'Un problème, une idée d’amélioration ? Écris-nous ici, on lit tout.',
+    kind: 'C’est…', kinds: { bug: 'Un problème', idea: 'Une idée d’amélioration', other: 'Autre chose' },
+    message: 'Ton message', messagePh: 'Décris ce qui se passe, ou ce que tu aimerais.',
+    attached: 'On joint automatiquement la version du Hub, ton appareil et l’écran ouvert. Rien d’autre.',
+    teamSend: 'Envoyer', thanksTeam: 'Message reçu, merci ! L’équipe le lira rapidement.', tooShort: 'Écris quelques mots (5 caractères au moins).',
+    askTitle: 'Le Hub te plaît ?', later: 'Plus tard',
+  },
   settings: {
     nameLabel: 'Nom affiché', nameHint: 'Utilisé pour l’accueil et par les assistants. Enregistré automatiquement.', nameSaved: 'Nom enregistré',
     eyebrow: 'Compte', logout: 'Se déconnecter',

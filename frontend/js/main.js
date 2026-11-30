@@ -15,6 +15,7 @@ import { openPalette, installPaletteShortcut } from './components/palette.js';
 import { openModal } from './components/modal.js';
 import { toast } from './components/toast.js';
 import { registerServiceWorker } from './core/pwa.js';
+import { reportClientErrors } from './components/feedback.js';
 
 registerServiceWorker();
 
@@ -170,3 +171,6 @@ async function boot() {
 }
 
 boot();
+
+// Browser errors go to the Worker log (no student data).
+reportClientErrors();

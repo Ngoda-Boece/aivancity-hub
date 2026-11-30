@@ -10,6 +10,7 @@ import { toast, toastError } from '../components/toast.js';
 import { confirmDialog } from '../components/modal.js';
 import { paintInstallCard } from '../components/install.js';
 import { paintSetup, SCHOOL_SERVICES } from '../components/setup.js';
+import { paintFeedbackCards } from '../components/feedback.js';
 import {
   isStandalone, isIos,
   pushSupported, currentSubscription, enablePush, disablePush,
@@ -142,6 +143,8 @@ export default function settingsView({ container, anchor }) {
             <span class="badge ${caps[k] ? 'badge-ok' : ''}">${caps[k] ? t('settings.on') : t(k === 'scraping' ? 'setup.localOnly' : 'setup.notYet')}</span></div>`)}</div>
       </section>
 
+      <div data-feedback style="display:contents"></div>
+
       <section class="card">
         <div class="card-head"><h2>${t('settings.data')}</h2></div>
         <p class="muted" style="margin-bottom:8px">${t('settings.dataLede')}</p>
@@ -273,6 +276,7 @@ export default function settingsView({ container, anchor }) {
   /* Install (PWA): one-tap when the browser allows it, exact steps otherwise. */
   /* « Bien démarrer » : what the student connects himself, with one action per step. */
   paintSetup($('[data-setup]', container));
+  paintFeedbackCards($('[data-feedback]', container));
   // Deep links such as #/settings#calendar land on the right card.
   if (anchor) requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
 

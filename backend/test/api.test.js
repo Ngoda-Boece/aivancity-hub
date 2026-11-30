@@ -230,6 +230,23 @@ test('to-dos: same list everywhere, per-task changes, retries never duplicate', 
   assert.equal((await call('DELETE', '/me/todos/todo-0002', undefined, {})).status, 403);
 });
 
+test('feedback: rating 1-5, message to the team, monthly ask, browser errors', async () => {
+  let st = await (await call('GET', '/feedback/status')).json();
+  assert.equal(st.askRating, true);
+  assert.equal((await call('POST', '/feedback', { kind: 'rating', rating: 7 })).status, 400);
+  assert.equal((await call('POST', '/feedback', { kind: 'nope', message: 'hello world' })).status, 400);
+  assert.equal((await call('POST', '/feedback', { kind: 'bug', message: 'hi' })).status, 400, 'too short');
+  assert.equal((await call('POST', '/feedback', { kind: 'rating', rating: 5, message: 'Top', meta: { version: '2026-11-30', page: '/' } })).status, 201);
+  assert.equal((await call('POST', '/feedback', { kind: 'idea', message: 'Un mode examen serait utile.' })).status, 201);
+  st = await (await call('GET', '/feedback/status')).json();
+  assert.equal(st.askRating, false, 'asked at most once a month');
+  const lines = fs.readFileSync(path.join(process.env.DATA_DIR, 'feedback.jsonl'), 'utf8').trim().split(/\r?\n/).map(l => JSON.parse(l));
+  assert.deepEqual(lines.map(l => [l.kind, l.rating]), [['rating', 5], ['idea', null]]);
+  // Browser errors: accepted without data, no session needed, CSRF header still required.
+  assert.equal((await call('POST', '/client-errors', { message: 'TypeError: x is undefined', page: '/studies' })).status, 204);
+  assert.equal((await call('POST', '/client-errors', { message: 'x' }, { 'Content-Type': 'application/json' })).status, 403);
+});
+
 test('logout clears the session', async () => {
   await call('POST', '/auth/logout');
   cookie = '';

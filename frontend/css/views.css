@@ -650,3 +650,15 @@ html:has(dialog[open]) { overflow: hidden; }
 .eyebrow .dot { display: none; }
 /* 1.7 Calendar choice in the course detail. */
 .cal-links { display: flex; gap: 8px; flex-wrap: wrap; }
+/* L2 · Donner mon avis */
+.stars { display: flex; gap: 4px; margin: 4px 0 14px; }
+.stars label { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius); color: var(--line-strong, var(--faint)); cursor: pointer; transition: color .15s, transform .15s var(--ease-out, ease); }
+.stars label svg[stroke="currentColor"] { width: 30px; height: 30px; }
+.stars label.on { color: var(--accent); }
+.stars label.on svg { fill: currentColor; }
+.stars label:hover { transform: scale(1.08); }
+.stars input:focus-visible + label { box-shadow: var(--ring); }
+.rate-done { display: flex; align-items: center; gap: 8px; font-weight: var(--fw-semibold); }
+.rate-done svg { width: 20px; height: 20px; color: var(--success, var(--accent)); }
+@media (prefers-reduced-motion: reduce) { .stars label { transition: none; } .stars label:hover { transform: none; } }
+.rate-ask [data-later] { margin-left: auto; }

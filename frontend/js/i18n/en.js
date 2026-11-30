@@ -162,6 +162,18 @@ export default {
     howTo: 'How to earn points', redeem: 'Request',
     redeemBody: ({ name, reward, pts }) => `Hello,\n\nI’d like to redeem ${pts} AI Points for: ${reward}.\n\nThanks,\n${name}`,
   },
+  feedback: {
+    rateTitle: 'Rate the Hub', rateLede: 'A score from 1 to 5 and, if you like, a word on what you like or what bothers you. It helps us decide what to improve.',
+    ratingLabel: 'Your score out of 5', star: ({ n }) => `${n} out of 5`, pickStar: 'Pick a score first.',
+    comment: 'A comment (optional)', commentPh: 'What you like, what is missing…', rateSend: 'Send my rating',
+    thanksRating: 'Thanks for your rating!',
+    teamTitle: 'Write to the team', teamLede: 'A problem, an idea? Write to us here, we read everything.',
+    kind: 'It is…', kinds: { bug: 'A problem', idea: 'An improvement idea', other: 'Something else' },
+    message: 'Your message', messagePh: 'Describe what happens, or what you would like.',
+    attached: 'We automatically attach the Hub version, your device and the open screen. Nothing else.',
+    teamSend: 'Send', thanksTeam: 'Message received, thanks! The team will read it soon.', tooShort: 'Write a few words (at least 5 characters).',
+    askTitle: 'Enjoying the Hub?', later: 'Later',
+  },
   settings: {
     nameLabel: 'Display name', nameHint: 'Used on the home page and by the assistants. Saved automatically.', nameSaved: 'Name saved',
     eyebrow: 'Account', logout: 'Sign out',
