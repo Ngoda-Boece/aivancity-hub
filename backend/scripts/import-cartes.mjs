@@ -32,8 +32,22 @@ if (errors.length) { console.error(`Cartes refusées :\n${errors.join('\n')}`); 
 
 const keep = ['id', 'session', 'type', 'question', 'choix', 'reponse', 'explication', 'source', 'difficulte', 'statut', 'version'];
 const slim = cards.map(c => Object.fromEntries(keep.filter(k => c[k] !== undefined).map(k => [k, c[k]])));
-const entry = { title, importedAt: new Date().toISOString(), cards: slim };
-const summary = `${slim.length} cartes, ${new Set(slim.map(c => c.session)).size} séances, carnet « ${title} » (${deck})`;
+// Optional: the session fiches (*.fiche.md) of the notebook, read in the app and by « Révisions ».
+const fichesDir = arg('fiches');
+let fiches;
+if (fichesDir && fichesDir !== true) {
+  fiches = {};
+  for (const name of fs.readdirSync(fichesDir).filter(n => n.endsWith('.fiche.md')).sort()) {
+    const rawMd = fs.readFileSync(path.join(fichesDir, name), 'utf8').replace(/\r\n/g, '\n');
+    const fm = rawMd.match(/^---\n([\s\S]*?)\n---\n/);
+    const field = k => fm?.[1].match(new RegExp(`^${k}:\\s*"?([^"\\n]*)"?`, 'm'))?.[1]?.trim() || '';
+    const s = field('session') || name.split('-')[0];
+    fiches[s] = { session: s, title: field('titre') || s, date: field('date') || null, md: (fm ? rawMd.slice(fm[0].length) : rawMd).trim() };
+  }
+  if (!Object.keys(fiches).length) { console.error(`Aucune fiche (*.fiche.md) dans ${fichesDir}`); process.exit(1); }
+}
+const entry = { title, importedAt: new Date().toISOString(), cards: slim, ...(fiches ? { fiches } : {}) };
+const summary = `${slim.length} cartes, ${new Set(slim.map(c => c.session)).size} séances${fiches ? `, ${Object.keys(fiches).length} fiches` : ''}, carnet « ${title} » (${deck})`;
 const target = arg('remote') ? '--remote' : arg('local') ? '--local' : null;
 
 if (!target) {

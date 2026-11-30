@@ -143,11 +143,12 @@ export default function campusView({ container, query }) {
       <div class="card-head"><h2>${t('campus.contacts')}</h2>
         <input class="input" style="max-width:260px;margin-left:auto" type="search" data-contact-search placeholder="${t('campus.searchContact')}" aria-label="${t('campus.searchContact')}"></div>
       <div class="contact-grid">${contacts.map(c => html`
-        <div class="contact" data-search="${`${pick(c.name)} ${pick(c.role)} ${c.email}`.toLowerCase()}">
-          <div><b>${pick(c.name)}</b><small>${pick(c.role)}</small><span class="mono contact-mail">${c.email}</span></div>
+        <div class="contact ${c.tel ? 'contact-urgent' : ''}" data-search="${`${pick(c.name)} ${pick(c.role)} ${c.email || c.tel}`.toLowerCase()}">
+          <div><b>${pick(c.name)}</b><small>${pick(c.role)}</small>${c.email ? html`<span class="mono contact-mail">${c.email}</span>` : ''}</div>
           <div class="contact-actions">
+            ${c.tel ? html`<a class="btn btn-sm btn-primary" href="tel:${c.tel}">${icon('phone')}${t('campus.call', { tel: c.tel })}</a>` : html`
             <button class="btn btn-ghost icon-btn btn-sm" data-copy="${c.email}" aria-label="${t('common.copy')}">${icon('copy')}</button>
-            <a class="btn btn-sm" href="mailto:${c.email}">${icon('mail')}${t('campus.write')}</a>
+            <a class="btn btn-sm" href="mailto:${c.email}">${icon('mail')}${t('campus.write')}</a>`}
           </div>
         </div>`)}</div>
     </section>`);

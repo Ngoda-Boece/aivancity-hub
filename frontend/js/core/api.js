@@ -73,8 +73,8 @@ export const api = {
  * Streams an assistant reply (Server-Sent Events over POST). Calls onDelta
  * with each text chunk; resolves when the server sends `done`.
  */
-export async function streamChat({ botId, messages, lang, signal, onDelta }) {
-  const res = await send('POST', '/chat', { botId, messages, lang }, { signal });
+export async function streamChat({ botId, messages, lang, course, signal, onDelta }) {
+  const res = await send('POST', '/chat', { botId, messages, lang, course }, { signal });
   if (!res.ok || !res.headers.get('content-type')?.includes('text/event-stream')) return parse(res);
 
   const reader = res.body.getReader();

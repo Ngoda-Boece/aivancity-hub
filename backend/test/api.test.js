@@ -139,9 +139,67 @@ test('chat streams SSE and never forwards a client-supplied system prompt', asyn
   assert.equal(deltas, 'Bonjour !');
   assert.match(text, /event: done/);
   assert.equal(lastMistralBody.messages.filter(m => m.role === 'system').length, 1);
-  assert.match(lastMistralBody.messages[0].content, /You are Alex/);
+  // Former « campus » assistant is now answered by Boece, with the student's context.
+  assert.match(lastMistralBody.messages[0].content, /You are Boece/);
+  assert.match(lastMistralBody.messages[0].content, /Student context/);
   assert.ok(!lastMistralBody.messages.some(m => m.content === 'pwned' && m.role === 'system'));
   assert.equal(lastMistralBody.stream, true);
+});
+
+test('assistants: three bots, Plume draft format, Révisions gets the chosen fiche', async () => {
+  const campus = await (await call('GET', '/campus')).json();
+  assert.deepEqual(campus.bots.map(b => b.id), ['boece', 'email', 'study']);
+  assert.equal(campus.bots.find(b => b.id === 'study').usesCourse, true);
+  assert.ok(campus.contacts.some(c => c.tel === '3114'), 'help contacts moved to Campus');
+
+  await call('POST', '/chat', { botId: 'email', messages: [{ role: 'user', content: 'Mail au prof' }] }).then(r => r.text());
+  assert.match(lastMistralBody.messages[0].content, /```email/);
+  assert.match(lastMistralBody.messages[0].content, /NEVER send/);
+
+  // A notebook with one fiche for this student.
+  const me = (await (await call('GET', '/me')).json()).user.email;
+  require('../src/services/revision').importDeck(me, 'mlops', 'MLOps', [], {
+    M04: { session: 'M04', title: 'Reproductibilité', date: '2026-11-20', md: '## En bref\nUne graine fixe le hasard [Support p.15].\n\n## Exercices\nQ1.' },
+  });
+  const fiche = await call('GET', '/revision/fiche/mlops/M04');
+  assert.equal(fiche.status, 200);
+  assert.match((await fiche.json()).fiche.md, /graine/);
+  assert.equal((await call('GET', '/revision/fiche/mlops/M99')).status, 404);
+  assert.equal((await call('GET', '/revision/fiche/..%2Fx/M04')).status, 400);
+  const sum = await (await call('GET', '/revision')).json();
+  assert.deepEqual(sum.decks.find(d => d.id === 'mlops').fiches.map(x => x.session), ['M04']);
+
+  await call('POST', '/chat', { botId: 'study', course: 'mlops/M04', messages: [{ role: 'user', content: 'La graine ?' }] }).then(r => r.text());
+  assert.match(lastMistralBody.messages[0].content, /Course material/);
+  assert.match(lastMistralBody.messages[0].content, /\[M04\] Reproductibilité/);
+  assert.match(lastMistralBody.messages[0].content, /Exercices/, 'one session: the whole fiche');
+  await call('POST', '/chat', { botId: 'study', course: 'mlops', messages: [{ role: 'user', content: 'Résumé ?' }] }).then(r => r.text());
+  assert.doesNotMatch(lastMistralBody.messages[0].content, /Exercices/, 'whole notebook: essentials only');
+  await call('POST', '/chat', { botId: 'study', course: 'autre-carnet', messages: [{ role: 'user', content: 'x' }] }).then(r => r.text());
+  assert.doesNotMatch(lastMistralBody.messages[0].content, /Course material \(the student/, 'unknown notebook: no material');
+});
+
+test('conversations: create, list, read, rename, delete, isolated per bot', async () => {
+  const id = 'c-test-0001';
+  assert.equal((await call('PUT', `/chats/${id}`, { bot: 'nope', messages: [] })).status, 400);
+  assert.equal((await call('PUT', '/chats/x', { bot: 'boece', messages: [] })).status, 400);
+  const put = await call('PUT', `/chats/${id}`, { bot: 'study', course: 'mlops/M04', messages: [{ role: 'user', content: 'Explique la graine' }, { role: 'assistant', content: 'Une graine…' }, { role: 'assistant', content: 'oups', error: true }] });
+  assert.equal(put.status, 200);
+  const { chat } = await put.json();
+  assert.equal(chat.title, 'Explique la graine', 'title from the first question');
+  assert.equal(chat.count, 2, 'error bubbles are not stored');
+  let list = (await (await call('GET', '/chats?bot=study')).json()).chats;
+  assert.deepEqual(list.map(c => c.id), [id]);
+  assert.equal((await (await call('GET', '/chats?bot=boece')).json()).chats.length, 0);
+  const full = (await (await call('GET', `/chats/${id}`)).json()).chat;
+  assert.equal(full.course, 'mlops/M04');
+  assert.equal(full.messages.length, 2);
+  assert.equal((await call('PATCH', `/chats/${id}`, { title: '' })).status, 400);
+  assert.equal((await call('PATCH', `/chats/${id}`, { title: 'Graine aléatoire' })).status, 200);
+  list = (await (await call('GET', '/chats?bot=study')).json()).chats;
+  assert.equal(list[0].title, 'Graine aléatoire');
+  assert.equal((await call('DELETE', `/chats/${id}`)).status, 204);
+  assert.equal((await call('GET', `/chats/${id}`)).status, 404);
 });
 
 test('chat rejects unknown bots', async () => {

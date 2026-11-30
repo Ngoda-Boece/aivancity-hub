@@ -38,6 +38,8 @@ const CONTACTS = [
   { id: 'helpdesk', email: 'helpdesk@aivancity.ai', name: { fr: 'Support informatique', en: 'IT support' }, role: { fr: 'Compte, mot de passe, Wi-Fi', en: 'Account, password, Wi-Fi' } },
   { id: 'fees', email: 'benmlouka@aivancity.ai', name: { fr: 'Frais de scolarité', en: 'Tuition fees' }, role: { fr: 'Échéances, prélèvements, factures', en: 'Deadlines, debits, invoices' } },
   { id: 'civic', email: 'engagementcitoyen@aivancity.ai', name: { fr: 'Engagement citoyen', en: 'Civic engagement' }, role: { fr: 'Bénévolat, projets solidaires', en: 'Volunteering, solidarity projects' } },
+  { id: 'help3114', tel: '3114', name: { fr: 'Détresse, idées suicidaires : 3114', en: 'Distress, suicidal thoughts: 3114' }, role: { fr: 'Gratuit, 24 h/24, 7 j/7, écoute par des professionnels', en: 'Free, 24/7, trained professionals (France)' } },
+  { id: 'samu', tel: '15', name: { fr: 'Urgence médicale : 15', en: 'Medical emergency: 15' }, role: { fr: 'SAMU, ou le 112 depuis un portable', en: 'SAMU, or 112 from any mobile' } },
   { id: 'bde', email: 'bde@aivancity.ai', name: { fr: 'BDE', en: 'Student council' }, role: { fr: 'Événements, clubs, vie associative', en: 'Events, clubs, student life' } },
 ];
 

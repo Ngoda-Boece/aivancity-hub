@@ -10,7 +10,7 @@ import { openModal } from './modal.js';
  * (it marks the release as seen). Bump RELEASE and the list in i18n to announce
  * the next update.
  */
-export const RELEASE = '2026-11-30';
+export const RELEASE = '2026-11-30-l3';
 const KEY = () => userKey('release-seen');
 
 export const markReleaseSeen = () => storage.set(KEY(), RELEASE);
@@ -26,7 +26,7 @@ export function maybeWhatsNew(route) {
       title: t('whatsnew.title'),
       body: html`<p class="muted" style="margin-bottom:14px">${t('whatsnew.lede')}</p>
         <ul class="whatsnew-list">${items.map(it => html`<li>${icon(it.icon)}<div><strong>${it.title}</strong><span>${it.body}</span></div></li>`)}</ul>`,
-      footer: html`<a class="btn" href="#/revise" data-close>${t('whatsnew.tryRevise')}</a><button class="btn btn-primary" data-close>${t('whatsnew.ok')}</button>`,
+      footer: html`<a class="btn" href="${t('whatsnew.ctaHref')}" data-close>${t('whatsnew.cta')}</a><button class="btn btn-primary" data-close>${t('whatsnew.ok')}</button>`,
       onClose: markReleaseSeen,
       onMount: dialog => dialog.classList.add('whatsnew'),
     });

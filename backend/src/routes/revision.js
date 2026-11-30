@@ -17,6 +17,14 @@ router.get('/revision', (req, res) => {
   res.json(revision.summary(req.user.email));
 });
 
+/** One session fiche, to read in the app (links from « Révisions »). */
+router.get('/revision/fiche/:deck/:session', (req, res) => {
+  if (!/^[a-z0-9-]{2,64}$/.test(req.params.deck) || !/^[A-Za-z0-9-]{1,16}$/.test(req.params.session)) throw new HttpError(400, 'validation', 'Fiche invalide.');
+  const f = revision.fiche(req.user.email, req.params.deck, req.params.session);
+  if (!f) throw new HttpError(404, 'not_found', 'Fiche introuvable.');
+  res.json({ fiche: f });
+});
+
 router.get('/revision/session', (req, res) => {
   const deck = typeof req.query.deck === 'string' ? req.query.deck.slice(0, 64) : undefined;
   const sessionFilter = typeof req.query.session === 'string' && /^[A-Za-z]\d{1,3}$/.test(req.query.session) ? req.query.session : undefined;

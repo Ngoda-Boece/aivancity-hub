@@ -50,8 +50,8 @@ export default function careerView({ container }) {
           <h3>${t('career.coachTitle')}</h3>
           <p class="muted" style="margin:8px 0 16px">${t('career.coachBody')}</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <a class="btn btn-accent btn-sm" href="#/assistant/career">${icon('briefcase')}${t('career.coachCv')}</a>
-            <a class="btn btn-sm" href="#/assistant/interview">${icon('mic')}${t('career.coachInterview')}</a>
+            <a class="btn btn-accent btn-sm" href="#/assistant/boece">${icon('briefcase')}${t('career.coachCv')}</a>
+            <a class="btn btn-sm" href="#/assistant/boece">${icon('mic')}${t('career.coachInterview')}</a>
           </div>
         </section>
       </aside>

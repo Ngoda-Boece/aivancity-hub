@@ -1,7 +1,9 @@
 'use strict';
 
 const express = require('express');
-const { BOTS_BY_ID, systemPromptFor } = require('../data/bots');
+const { botFor, systemPromptFor } = require('../data/bots');
+const { studentContext } = require('../services/assistantContext');
+const { courseMaterial } = require('../services/revision');
 const { streamChat } = require('../services/mistral');
 const { HttpError } = require('../lib/http');
 const { rateLimit } = require('../lib/rateLimit');
@@ -35,10 +37,17 @@ function sanitizeHistory(raw) {
 
 router.post('/chat', rateLimit({ windowMs: 60 * 1000, max: 15, name: 'chat' }), rateLimit({ windowMs: 24 * 3600 * 1000, max: 300, name: 'chat-day' }), async (req, res, next) => {
   try {
-    const bot = BOTS_BY_ID[req.body?.botId];
+    const bot = botFor(req.body?.botId);
     if (!bot) throw new HttpError(400, 'unknown_bot', 'Assistant inconnu.');
     const history = sanitizeHistory(req.body.messages);
     const lang = req.body.lang === 'en' ? 'en' : 'fr';
+    // Boece: the student's day. Révisions: the chosen notebook (deck or deck/session).
+    const context = bot.usesContext ? await studentContext(req).catch(() => '') : '';
+    let course = '';
+    if (bot.usesCourse && typeof req.body.course === 'string' && /^[a-z0-9-]{2,64}(\/[A-Za-z0-9-]{1,16})?$/.test(req.body.course)) {
+      const [deck, session] = req.body.course.split('/');
+      course = courseMaterial(req.user.email, deck, session)?.text || '';
+    }
 
     const controller = new AbortController();
     res.on('close', () => controller.abort());
@@ -58,10 +67,10 @@ router.post('/chat', rateLimit({ windowMs: 60 * 1000, max: 15, name: 'chat' }), 
 
     try {
       await streamChat({
-        messages: [{ role: 'system', content: systemPromptFor(bot, { firstName: req.user.name.split(' ')[0], lang }) }, ...history],
+        messages: [{ role: 'system', content: systemPromptFor(bot, { firstName: req.user.name.split(' ')[0], lang, context, course }) }, ...history],
         temperature: bot.temperature,
         user: req.user.email,
-        task: /revision|study|exam/i.test(bot.id) ? 'study' : 'assistant',
+        task: bot.id === 'study' ? 'study' : 'assistant',
         signal: controller.signal,
         onDelta: text => { start(); send('delta', { text }); },
       });

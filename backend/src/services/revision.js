@@ -72,7 +72,8 @@ function summary(email, now = Date.now()) {
     const fresh = cards.filter(c => !p.cards[c.id]).length;
     const mastered = cards.filter(c => (p.cards[c.id]?.box || 0) >= 4).length;
     const sessions = [...new Set(cards.map(c => c.session).filter(Boolean))].sort();
-    return { id, title: d.title || id, total: cards.length, due, new: fresh, mastered, sessions, importedAt: d.importedAt };
+    const fiches = Object.values(d.fiches || {}).map(({ session: s, title, date }) => ({ session: s, title, date })).sort((a, b) => a.session.localeCompare(b.session));
+    return { id, title: d.title || id, total: cards.length, due, new: fresh, mastered, sessions, fiches, importedAt: d.importedAt };
   });
   const answeredToday = Object.values(p.cards).filter(c => c.last && dayKey(c.last) === today).length;
   return {
@@ -183,11 +184,42 @@ function reminderDue(email, hourInParis, now = Date.now()) {
   };
 }
 
-function importDeck(email, deckId, title, cards) {
+function importDeck(email, deckId, title, cards, fiches) {
   const r = decksStore.get(key(email)) || { decks: {} };
   r.decks ||= {};
-  r.decks[deckId] = { title, importedAt: new Date().toISOString(), cards };
+  r.decks[deckId] = { title, importedAt: new Date().toISOString(), cards, ...(fiches ? { fiches } : {}) };
   decksStore.set(key(email), r);
 }
 
-module.exports = { decksStore, revStore, dayKey, addDays, streak, summary, session, answer, report, setReminder, reminderDue, importDeck, INTERVAL_DAYS };
+/** One session fiche of a notebook (Markdown written from the course documents). */
+function fiche(email, deckId, sessionId) {
+  const d = decksOf(email)[deckId];
+  const f = d?.fiches?.[sessionId];
+  return f ? { deck: deckId, deckTitle: d.title || deckId, session: f.session, title: f.title, date: f.date || null, md: f.md } : null;
+}
+
+/** Keeps the « En bref » and « Notions clés » parts of a fiche (whole course overview). */
+function essentials(md) {
+  const parts = md.split(/\n(?=## )/);
+  const keep = parts.filter(p => /^## (En bref|Notions cl[ée]s|Définitions)/i.test(p));
+  return (keep.length ? keep : parts.slice(0, 2)).join('\n');
+}
+
+/**
+ * Text given to « Révisions »: the chosen session fiche in full, or the
+ * essentials of every fiche of the notebook. Each block starts with its tag
+ * so the assistant can cite [M04 · Support p.7].
+ */
+function courseMaterial(email, deckId, sessionId, max = 18000) {
+  const d = decksOf(email)[deckId];
+  if (!d?.fiches) return null;
+  const all = Object.values(d.fiches).sort((a, b) => a.session.localeCompare(b.session));
+  const toc = `Notebook « ${d.title || deckId} », sessions: ${all.map(f => `[${f.session}] ${f.title}`).join(' · ')}`;
+  const chosen = sessionId ? all.filter(f => f.session === sessionId) : all;
+  const blocks = chosen.map(f => `### [${f.session}] ${f.title}\n${sessionId ? f.md : essentials(f.md)}`);
+  let text = `${toc}\n\n${blocks.join('\n\n')}`;
+  if (text.length > max) text = `${text.slice(0, max)}\n[…material cut for length]`;
+  return { title: d.title || deckId, session: sessionId || null, text };
+}
+
+module.exports = { decksStore, revStore, dayKey, addDays, streak, summary, session, answer, report, setReminder, reminderDue, importDeck, fiche, courseMaterial, INTERVAL_DAYS };
