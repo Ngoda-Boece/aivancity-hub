@@ -225,6 +225,45 @@ test('course documents: own documents only, PDF served inline, bad ids refused',
   assert.equal((await call('GET', '/docs/zz/file')).status, 400);
 });
 
+test('applications: add, dedupe by link, status dates, validation, delete', async () => {
+  assert.equal((await call('POST', '/me/applications', { status: 'saved' })).status, 400, 'company or role required');
+  assert.equal((await call('POST', '/me/applications', { company: 'X', url: 'javascript:alert(1)' })).status, 400);
+  assert.equal((await call('POST', '/me/applications', { company: 'X', status: 'nope' })).status, 400);
+  const r = await call('POST', '/me/applications', { items: [
+    { company: 'Mistral AI', role: 'Stage ML', url: 'https://jobs.example/1' },
+    { company: 'Dataiku', role: 'Alternance Data', url: 'https://jobs.example/2' },
+    { company: 'Doublon', role: 'Même lien', url: 'https://jobs.example/1' },
+  ] });
+  assert.equal(r.status, 201);
+  let apps = (await r.json()).applications;
+  assert.deepEqual(apps.map(x => x.company), ['Mistral AI', 'Dataiku'], 'same link not added twice, order kept');
+  assert.ok(apps.every(x => x.status === 'saved' && !x.appliedAt));
+  const id = apps[0].id;
+  const sent = (await (await call('PATCH', `/me/applications/${id}`, { status: 'applied' })).json()).application;
+  assert.ok(sent.appliedAt && sent.statusAt, 'sending date kept');
+  const itw = await (await call('PATCH', `/me/applications/${id}`, { status: 'interview', interviewAt: '2026-12-10T14:00:00.000Z' })).json();
+  assert.equal(itw.application.appliedAt, sent.appliedAt, 'sending date not overwritten');
+  assert.equal((await call('PATCH', `/me/applications/${id}`, { interviewAt: 'demain' })).status, 400);
+  assert.equal((await call('PATCH', '/me/applications/app-inconnue-000', { status: 'offer' })).status, 404);
+  assert.equal((await call('DELETE', `/me/applications/${apps[1].id}`)).status, 204);
+  apps = (await (await call('GET', '/me/applications')).json()).applications;
+  assert.deepEqual(apps.map(x => [x.company, x.status]), [['Mistral AI', 'interview']]);
+});
+
+test('events: real announcements replace the demo ones', async () => {
+  let d = await (await call('GET', '/dashboard')).json();
+  assert.equal(d.eventsDemo, true);
+  fs.writeFileSync(path.join(process.env.DATA_DIR, 'events.json'), JSON.stringify([
+    { id: 'passe', title: 'Passé', start: '2020-01-01T10:00:00.000Z' },
+    { id: 'hack', title: 'Hackathon', start: '2099-12-19T08:00:00.000Z', end: '2099-12-19T17:00:00.000Z', tag: 'tech', source: 'Annonce e-mail' },
+  ]));
+  d = await (await call('GET', '/dashboard')).json();
+  assert.equal(d.eventsDemo, false);
+  assert.deepEqual(d.events.map(e => e.id), ['hack'], 'past events hidden');
+  assert.equal(d.events[0].source, 'Annonce e-mail');
+  fs.rmSync(path.join(process.env.DATA_DIR, 'events.json'));
+});
+
 test('chat rejects unknown bots', async () => {
   const r = await call('POST', '/chat', { botId: 'nope', messages: [{ role: 'user', content: 'x' }] });
   assert.equal(r.status, 400);

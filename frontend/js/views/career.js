@@ -6,9 +6,9 @@ import { api } from '../core/api.js';
 import * as f from '../core/format.js';
 import { emptyState } from '../components/bits.js';
 import { toast } from '../components/toast.js';
+import { mountTracker } from '../components/tracker.js';
 
 export default function careerView({ container }) {
-  const savedKey = userKey('jobs:saved');
   const lastKey = userKey('jobs:last');
   const last = storage.get(lastKey, { query: 'Data Scientist', location: 'Paris', type: 'internship' });
   let results = [];
@@ -18,6 +18,9 @@ export default function careerView({ container }) {
       <div><span class="eyebrow"><span class="dot"></span>${t('career.eyebrow')}</span><h1>${t('nav.career')}</h1><p>${t('career.lede')}</p></div>
     </header>
 
+    <div data-tracker></div>
+
+    <h2 class="section-title">${t('career.findTitle')}</h2>
     <section class="card search-card">
       <form class="job-search" data-form novalidate>
         <div class="field"><label for="jq">${t('career.query')}</label>
@@ -42,34 +45,14 @@ export default function careerView({ container }) {
           <div class="card-head"><h3>${t('career.boards')}</h3></div>
           <div class="rows" data-boards><p class="muted">${t('career.boardsHint')}</p></div>
         </section>
-        <section class="card" style="margin-top:16px">
-          <div class="card-head"><h3>${t('career.saved')}</h3></div>
-          <div data-saved></div>
-        </section>
-        <section class="card card-ink" style="margin-top:16px">
-          <h3>${t('career.coachTitle')}</h3>
-          <p class="muted" style="margin:8px 0 16px">${t('career.coachBody')}</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <a class="btn btn-accent btn-sm" href="#/assistant/boece">${icon('briefcase')}${t('career.coachCv')}</a>
-            <a class="btn btn-sm" href="#/assistant/boece">${icon('mic')}${t('career.coachInterview')}</a>
-          </div>
-        </section>
       </aside>
     </div>`);
 
+  const tracker = mountTracker($('[data-tracker]', container));
   let type = last.type;
   const form = $('[data-form]', container);
 
-  const renderSaved = () => {
-    const saved = storage.get(savedKey, []);
-    mount($('[data-saved]', container), saved.length ? html`<div class="rows">${saved.map(j => html`
-      <div class="row"><div class="row-main"><a class="row-title" href="${safeUrl(j.url)}" target="_blank" rel="noopener" style="display:block">${j.title}</a><div class="row-sub">${j.company}</div></div>
-      <button class="btn btn-ghost icon-btn btn-sm" data-unsave="${j.url}" aria-label="${t('common.delete')}">${icon('x')}</button></div>`)}</div>`
-      : html`<p class="muted">${t('career.noSaved')}</p>`);
-  };
-
   const renderResults = data => {
-    const saved = new Set(storage.get(savedKey, []).map(j => j.url));
     $('[data-results-title]', container).textContent = t('career.resultsN', { n: data.results.length });
     mount($('[data-boards]', container), data.boards.map(b => html`
       <a class="row" href="${safeUrl(b.url)}" target="_blank" rel="noopener"><div class="row-main"><div class="row-title">${b.name}</div></div>${icon('arrowUpRight')}</a>`));
@@ -88,7 +71,7 @@ export default function careerView({ container }) {
             </div>
           </div>
           <div class="job-actions">
-            <button class="btn btn-ghost icon-btn" data-save="${i}" aria-pressed="${saved.has(j.url)}" aria-label="${t('career.save')}">${icon(saved.has(j.url) ? 'check' : 'plus')}</button>
+            <button class="btn btn-ghost icon-btn" data-save="${i}" aria-pressed="${tracker.has(j.url)}" aria-label="${t('career.save')}">${icon(tracker.has(j.url) ? 'check' : 'plus')}</button>
             <a class="btn btn-sm" href="${safeUrl(j.url)}" target="_blank" rel="noopener">${t('career.view')} ${icon('arrowUpRight')}</a>
           </div>
         </article>`)}</div>` : emptyState('search', t('career.noResults'), t('career.noResultsBody'))}`);
@@ -117,21 +100,13 @@ export default function careerView({ container }) {
     type = b.dataset.type;
     container.querySelectorAll('[data-type]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   });
-  on(container, 'click', '[data-save]', (_e, b) => {
+  on(container, 'click', '[data-save]', async (_e, b) => {
     const job = results[+b.dataset.save];
-    let saved = storage.get(savedKey, []);
-    const exists = saved.some(j => j.url === job.url);
-    saved = exists ? saved.filter(j => j.url !== job.url) : [{ title: job.title, company: job.company, url: job.url }, ...saved].slice(0, 30);
-    storage.set(savedKey, saved);
-    b.setAttribute('aria-pressed', String(!exists));
-    mount(b, icon(exists ? 'plus' : 'check'));
-    if (!exists) toast(t('career.savedToast'), { type: 'ok', timeout: 1800 });
-    renderSaved();
+    if (tracker.has(job.url)) { toast(t('career.alreadyTracked'), { timeout: 1800 }); return; }
+    if (await tracker.save(job)) {
+      b.setAttribute('aria-pressed', 'true');
+      mount(b, icon('check'));
+      toast(t('career.savedToast'), { type: 'ok', timeout: 1800 });
+    }
   });
-  on(container, 'click', '[data-unsave]', (_e, b) => {
-    storage.set(savedKey, storage.get(savedKey, []).filter(j => j.url !== b.dataset.unsave));
-    renderSaved();
-  });
-
-  renderSaved();
 }

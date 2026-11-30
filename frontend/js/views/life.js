@@ -1,4 +1,4 @@
-import { html, mount, $, on } from '../core/dom.js';
+import { html, mount, $, on, safeUrl } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { t, pick } from '../core/i18n.js';
 import { state } from '../core/state.js';
@@ -79,7 +79,9 @@ export default function lifeView({ container }) {
             ${ev.tag ? html`<span class="badge badge-accent">${t(`life.tags.${ev.tag}`)}</span>` : ''}
             <h3>${ev.title}</h3>
             <p class="muted">${ev.description || ''}</p>
-            <div class="event-meta"><span>${icon('clock')}${f.time(ev.start)}${ev.end ? (f.dayKey(ev.end) === f.dayKey(ev.start) ? `–${f.time(ev.end)}` : ` → ${f.weekday(ev.end, 'short')} ${f.time(ev.end)}`) : ''}</span>${ev.location ? html`<span>${icon('pin')}${ev.location}</span>` : ''}</div>
+            ${ev.organizer || ev.url ? html`<p class="event-org">${ev.organizer ? html`<span>${t('life.by', { who: ev.organizer })}</span>` : ''}${ev.url ? html`<a href="${safeUrl(ev.url)}" target="_blank" rel="noopener">${t('life.moreInfo')} ${icon('arrowUpRight')}</a>` : ''}</p>` : ''}
+            <div class="event-meta"><span>${icon('clock')}${ev.allDay ? (ev.end && f.dayKey(ev.end) !== f.dayKey(ev.start) ? t('life.days', { from: f.dayMonth(ev.start), to: f.dayMonth(ev.end) }) : t('life.allDay')) : html`${f.time(ev.start)}${ev.end ? (f.dayKey(ev.end) === f.dayKey(ev.start) ? `–${f.time(ev.end)}` : ` → ${f.weekday(ev.end, 'short')} ${f.time(ev.end)}`) : ''}`}</span>${ev.location ? html`<span>${icon('pin')}${ev.location}</span>` : ''}</div>
+            ${ev.source ? html`<p class="event-source">${t('life.source', { src: ev.source })}</p>` : ''}
           </div>
           <a class="btn btn-sm" href="${googleCalUrl(ev)}" target="_blank" rel="noopener">${icon('calendar')}${t('life.addCal')}</a>
         </article>`)}</div>` : html`<div class="card">${emptyState('party', t('home.noEvents'), t('life.noEventsBody'))}</div>`);

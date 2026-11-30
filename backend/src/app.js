@@ -33,6 +33,7 @@ function createApp() {
   api.use(requireAuth);
   api.use(require('./routes/me'));
   api.use(require('./routes/todos'));
+  api.use(require('./routes/applications'));
   api.use(require('./routes/revision'));
   api.use(require('./routes/data'));
   api.use(require('./routes/chat'));

@@ -238,7 +238,7 @@ export default function homeView({ container }) {
 
       mount($('[data-events]', container), d.events.length ? html`<div class="rows">${d.events.slice(0, 3).map(ev => html`
         <a class="row" href="#/life"><div class="date-tile"><b>${f.dayNum(ev.start)}</b><span>${f.monthShort(ev.start)}</span></div>
-          <div class="row-main"><div class="row-title">${ev.title}</div><div class="row-sub">${f.weekday(ev.start, 'short')} ${f.time(ev.start)} · ${ev.location || ''}</div></div></a>`)}</div>
+          <div class="row-main"><div class="row-title">${ev.title}</div><div class="row-sub">${f.weekday(ev.start, 'short')} ${ev.allDay ? f.dayMonth(ev.start) : f.time(ev.start)} · ${ev.location || ''}</div></div></a>`)}</div>
 ` : emptyState('party', t('home.noEvents'), ''));
       // Example events are flagged in the title, before reading, not after the list.
       mount($('[data-events-demo]', container), d.eventsDemo && d.events.length ? demoBadge() : '');

@@ -8,7 +8,7 @@
 const { getSchedule } = require('./schedule');
 const { store } = require('./store');
 const { academicsFor } = require('./academics');
-const { demoEvents } = require('../data/demo');
+const { upcomingEvents } = require('./events');
 
 const TZ = 'Europe/Paris';
 const DAY = 86400000;
@@ -43,10 +43,11 @@ async function studentContext(req, now = Date.now()) {
     for (const d of deadlines) lines.push(`- ${d.title || d.course} · ${fmtDay(d.due || d.date)}`);
   }
 
-  const events = demoEvents().filter(e => new Date(e.end || e.start).getTime() >= now).slice(0, 4);
+  const { events: all, demo } = await upcomingEvents(now);
+  const events = all.slice(0, 5);
   if (events.length) {
-    lines.push('Campus events (DEMO examples, not confirmed):');
-    for (const e of events) lines.push(`- ${fmtDay(e.start)} · ${typeof e.title === 'object' ? e.title.fr : e.title}`);
+    lines.push(demo ? 'Campus events (DEMO examples, not confirmed):' : 'Campus events (announced by the school or the BDE):');
+    for (const e of events) lines.push(`- ${fmtDay(e.start)} ${fmtTime(e.start)} · ${typeof e.title === 'object' ? e.title.fr : e.title}${e.location ? ` · ${e.location}` : ''}`);
   }
   return lines.join('\n').slice(0, 2500);
 }

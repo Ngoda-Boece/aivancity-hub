@@ -7,11 +7,12 @@ const config = require('../config');
 const { getSchedule } = require('../services/schedule');
 const { getStandings } = require('../services/aipoints');
 const { asyncRoute, HttpError } = require('../lib/http');
-const { demoAcademics, demoEvents, DEMO_ANNOUNCEMENTS } = require('../data/demo');
+const { demoAcademics, DEMO_ANNOUNCEMENTS } = require('../data/demo');
 const { ROOMS, CONTACTS, LINKS, CAMPUS, AIPOINTS } = require('../data/campus');
 const { publicBots } = require('../data/bots');
 const { academicsFor } = require('../services/academics');
 const { isWorker } = require('../lib/runtime');
+const { upcomingEvents } = require('../services/events');
 
 const router = express.Router();
 const DAY = 86400000;
@@ -43,7 +44,7 @@ router.get('/schedule', asyncRoute(async (req, res) => {
   res.json(await getSchedule(req, from, to));
 }));
 
-router.get('/dashboard', (req, res) => {
+router.get('/dashboard', asyncRoute(async (req, res) => {
   const scraped = req.session?.state?.scrape?.data;
   const hasScraped = Boolean(scraped && (scraped.courses?.length || scraped.grades?.length));
   const now = Date.now();
@@ -59,20 +60,17 @@ router.get('/dashboard', (req, res) => {
     academics = { ...demoAcademics(), source: 'demo' };
   }
 
-  const customEvents = readContent('events.json');
-  const events = (Array.isArray(customEvents) ? customEvents : demoEvents())
-    .filter(e => new Date(e.end || e.start).getTime() >= now)
-    .sort((a, b) => a.start.localeCompare(b.start));
+  const { events, demo: eventsDemo } = await upcomingEvents(now);
 
   const customAnn = readContent('announcements.json');
   res.json({
     academics,
     events,
-    eventsDemo: !Array.isArray(customEvents),
+    eventsDemo,
     // The demo welcome ("connect your calendar") is pointless once real data is imported.
     announcements: Array.isArray(customAnn) ? customAnn : imported ? [] : DEMO_ANNOUNCEMENTS,
   });
-});
+}));
 
 router.get('/aipoints', asyncRoute(async (req, res) => {
   res.json(await getStandings(req.user));
