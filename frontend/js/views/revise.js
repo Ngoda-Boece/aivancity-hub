@@ -1,4 +1,6 @@
 import { html, mount, $, $$, on } from '../core/dom.js';
+import { drawShareCard, shareImage } from '../components/share.js';
+import { openDeckShare } from '../components/deckshare.js';
 import { icon } from '../core/icons.js';
 import { t } from '../core/i18n.js';
 import { toast, toastError } from '../components/toast.js';
@@ -24,6 +26,10 @@ export default function reviseView({ container, query }) {
 
   const onOnline = () => flushAnswers().then(() => !run && paintHome());
   window.addEventListener('online', onOnline);
+
+  // Delegated once for the whole view (the home is redrawn many times: binding there doubled the clicks).
+  on(container, 'click', '[data-session]', (_e, b) => { if (!run) startSession({ deck: b.dataset.deck, session: b.dataset.session }); });
+  on(container, 'click', '[data-share-deck]', (_e, b) => openDeckShare(b.dataset.shareDeck, b.dataset.title));
 
   /* ------------------------------------------------------------ home */
   let paintId = 0;
@@ -67,6 +73,8 @@ export default function reviseView({ container, query }) {
           <h2>${s.doneToday ? t('revise.doneTitle') : waiting ? t('revise.todayTitle') : t('revise.nothingTitle')}</h2>
           <p class="muted">${s.doneToday ? t('revise.doneBody', { n: s.answeredToday }) : waiting ? t('revise.todayBody', { due: s.due, n: Math.min(waiting, 10) }) : t('revise.nothingBody')}</p>
           ${queued ? html`<p class="faint rev-queued">${icon('clock')}${t('revise.queued', { n: queued })}</p>` : ''}
+          ${s.minutes ? html`<p class="faint rev-minutes">${icon('timer')}${t('revise.minutes', { today: s.minutes.today, week: s.minutes.week })}</p>` : ''}
+          ${s.streak ? html`<button class="btn btn-ghost btn-sm rev-share" data-share-streak>${icon('arrowUpRight')}${t('share.streak')}</button>` : ''}
         </div>
         <button class="btn btn-primary rev-start" data-start ${!waiting && !s.doneToday ? 'disabled' : ''}>
           ${icon('play')}${s.doneToday && !waiting ? t('revise.again') : t('revise.start', { n: Math.min(waiting || 10, 10) })}
@@ -84,6 +92,7 @@ export default function reviseView({ container, query }) {
           <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${d.total}" aria-valuenow="${d.mastered}" aria-label="${t('revise.masteredAria', { n: d.mastered, total: d.total })}"><span style="width:${d.total ? Math.round(d.mastered / d.total * 100) : 0}%"></span></div>
           <p class="faint rev-hint">${t('revise.bySession')}</p>
           <div class="rev-sessions">${d.sessions.map(se => html`<button class="chip-btn" data-session="${se}" data-deck="${d.id}">${se}</button>`)}</div>
+          <button class="btn btn-ghost btn-sm rev-deck-share" data-share-deck="${d.id}" data-title="${d.title}">${icon('users')}${t('deckshare.button')}</button>
         </section>`)}
 
       <section class="card">
@@ -99,7 +108,23 @@ export default function reviseView({ container, query }) {
       <p class="faint rev-total">${t('revise.total', { n: total })}</p>`);
 
     $('[data-start]', container)?.addEventListener('click', () => startSession({}));
-    on(container, 'click', '[data-session]', (_e, b) => startSession({ deck: b.dataset.deck, session: b.dataset.session }));
+    $('[data-share-streak]', container)?.addEventListener('click', async e => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        const blob = await drawShareCard({
+          kicker: t('share.kickerStreak'), big: s.streak, bigLabel: t('share.days', { n: s.streak }),
+          title: t('share.streakTitle'),
+          stats: [
+            { value: s.mastered ?? 0, label: t('share.mastered') },
+            { value: s.minutes?.week ? `${s.minutes.week} min` : '< 1 min', label: t('share.thisWeek') },
+            { value: s.decks.length, label: t('share.decks', { n: s.decks.length }) },
+          ],
+          footer: t('share.footer'),
+        });
+        await shareImage(blob, { filename: 'aivancity-hub-serie.png', text: t('share.text') });
+      } finally { btn.disabled = false; }
+    });
     const form = $('[data-reminder]', container);
     form.addEventListener('change', async e => {
       try {
@@ -132,6 +157,7 @@ export default function reviseView({ container, query }) {
     const item = run.queue.shift();
     if (!item) return paintEnd();
     run.current = item;
+    run.cardStart = performance.now();
     const c = item.card;
     const pct = Math.round((run.done / run.total) * 100);
     mount(container, html`
@@ -237,7 +263,10 @@ export default function reviseView({ container, query }) {
     const c = item.card;
     // Only the first attempt counts for the spaced repetition; a retry is practice.
     if (!item.retry) {
-      recordAnswer(c.id, ok);
+      // Time spent on the card (the server counts 3 minutes at most).
+      const ms = performance.now() - (run.cardStart || performance.now());
+      run.ms = (run.ms || 0) + Math.min(ms, 180000);
+      recordAnswer(c.id, ok, ms);
       if (ok) run.firstTry++;
       else { run.missed.push(c); run.queue.push({ card: c, retry: true }); }
       run.done++;
@@ -288,6 +317,8 @@ export default function reviseView({ container, query }) {
   async function paintEnd() {
     const score = run.firstTry;
     const total = run.total;
+    const minutes = Math.max(1, Math.round((run.ms || 0) / 60000));
+    const label = run.label;
     // Fresh figures (sends any queued answer first); offline, the last known ones.
     const s = await loadSummary().catch(() => summary);
     summary = s;
@@ -299,14 +330,33 @@ export default function reviseView({ container, query }) {
           <h2>${score === total ? t('revise.endPerfect') : score >= total * 0.7 ? t('revise.endGood') : t('revise.endKeep')}</h2>
           <p class="muted">${t('revise.endBody', { missed: total - score })}</p>
           ${s ? html`<p class="rev-end-streak">${icon('trophy')}${t('revise.streakLabelFull', { n: s.streak })}</p>` : ''}
+          <p class="faint rev-end-time">${icon('timer')}${t('revise.sessionTime', { min: minutes })}</p>
           ${pendingAnswers() ? html`<p class="faint">${icon('clock')}${t('revise.queued', { n: pendingAnswers() })}</p>` : ''}
           <div class="rev-end-actions">
             <button class="btn" data-home>${t('revise.backHome')}</button>
+            <button class="btn" data-share-score>${icon('arrowUpRight')}${t('share.score')}</button>
             <button class="btn btn-primary" data-more>${icon('play')}${t('revise.more')}</button>
           </div>
         </section>
       </div>`);
     $('[data-home]', container).addEventListener('click', paintHome);
+    $('[data-share-score]', container).addEventListener('click', async e => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        const blob = await drawShareCard({
+          kicker: t('share.kickerSession'), big: `${score}/${total}`, bigLabel: t('share.firstTry'),
+          title: score === total ? t('revise.endPerfect') : label ? t('share.sessionOf', { s: label }) : t('share.sessionDone'),
+          stats: [
+            { value: s?.streak ?? 0, label: t('share.days', { n: s?.streak ?? 0 }) },
+            { value: `${minutes} min`, label: t('share.studied') },
+            { value: s?.mastered ?? 0, label: t('share.mastered') },
+          ],
+          footer: t('share.footer'),
+        });
+        await shareImage(blob, { filename: 'aivancity-hub-session.png', text: t('share.text') });
+      } finally { btn.disabled = false; }
+    });
     $('[data-more]', container).addEventListener('click', () => startSession({}));
     $('[data-more]', container).focus();
   }

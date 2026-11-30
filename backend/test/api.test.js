@@ -264,6 +264,53 @@ test('events: real announcements replace the demo ones', async () => {
   fs.rmSync(path.join(process.env.DATA_DIR, 'events.json'));
 });
 
+test('study time: counted with answers, 3 min max per card, once', async () => {
+  const me = (await (await call('GET', '/me')).json()).user.email;
+  const revision = require('../src/services/revision');
+  revision.importDeck(me, 'temps', 'Temps', [
+    { id: 'carte-temps-1', type: 'vrai_faux', question: 'Q1', reponse: true, explication: 'E', source: { document: 'D' }, session: 'T01' },
+    { id: 'carte-temps-2', type: 'vrai_faux', question: 'Q2', reponse: true, explication: 'E', source: { document: 'D' }, session: 'T01' },
+  ]);
+  const now = Date.now();
+  const r = await call('POST', '/revision/answers', { items: [
+    { cardId: 'carte-temps-1', correct: true, at: now - 1000, ms: 90000 },
+    { cardId: 'carte-temps-2', correct: false, at: now - 500, ms: 10 * 60000 },
+  ] });
+  const sum = (await r.json()).summary;
+  assert.equal(sum.minutes.today, 5, '90 s + 180 s (capped) = 4.5 min → 5');
+  // Re-sending the same answers (offline retry) does not count the time twice.
+  const again = await (await call('POST', '/revision/answers', { items: [{ cardId: 'carte-temps-1', correct: true, at: now - 1000, ms: 90000 }] })).json();
+  assert.equal(again.summary.minutes.today, 5);
+  assert.ok(again.summary.minutes.week >= 5 && again.summary.minutes.total >= 5);
+});
+
+test('notebook sharing: create, preview, import once, revoke, own link', async () => {
+  const me = (await (await call('GET', '/me')).json()).user.email;
+  const r = await call('POST', '/revision/share', { deck: 'temps' });
+  assert.equal(r.status, 201);
+  const { share } = await r.json();
+  assert.match(share.token, /^[\w-]{20,32}$/);
+  assert.equal((await call('POST', '/revision/share', { deck: 'inconnu' })).status, 404);
+  const list = (await (await call('GET', '/revision/shares')).json()).shares;
+  assert.equal(list.length, 1);
+  const preview = (await (await call('GET', `/revision/shared/${share.token}`)).json()).shared;
+  assert.equal(preview.cards, 2);
+  assert.equal(preview.mine, true);
+  assert.equal(preview.alreadyHave, true);
+  assert.equal((await call('POST', `/revision/shared/${share.token}/import`)).status, 409, 'already in my decks');
+  // Another student imports it.
+  const shares = require('../src/services/shares');
+  const revision = require('../src/services/revision');
+  const other = 'autre.eleve@aivancity.education';
+  const found = await shares.find(share.token);
+  assert.equal(found.email, me);
+  revision.importDeck(other, found.deck, found.title, found.payload.cards, found.payload.fiches || undefined);
+  assert.equal(revision.summary(other).decks.find(d => d.id === 'temps').total, 2);
+  assert.equal((await call('GET', '/revision/shared/inexistant-0000000000000')).status, 404);
+  assert.equal((await call('DELETE', `/revision/share/${share.token}`)).status, 204);
+  assert.equal((await call('GET', `/revision/shared/${share.token}`)).status, 404, 'revoked');
+});
+
 test('chat rejects unknown bots', async () => {
   const r = await call('POST', '/chat', { botId: 'nope', messages: [{ role: 'user', content: 'x' }] });
   assert.equal(r.status, 400);

@@ -40,7 +40,7 @@ const key = email => String(email).toLowerCase();
 
 function progress(email) {
   const r = revStore.get(key(email)) || {};
-  return { cards: r.cards || {}, days: r.days || [], reminder: { enabled: false, hour: 19, ...r.reminder }, reports: r.reports || [], retired: r.retired || [] };
+  return { cards: r.cards || {}, days: r.days || [], reminder: { enabled: false, hour: 19, ...r.reminder }, reports: r.reports || [], retired: r.retired || [], time: r.time || {} };
 }
 
 const decksOf = email => decksStore.get(key(email))?.decks || {};
@@ -76,12 +76,16 @@ function summary(email, now = Date.now()) {
     return { id, title: d.title || id, total: cards.length, due, new: fresh, mastered, sessions, fiches, importedAt: d.importedAt };
   });
   const answeredToday = Object.values(p.cards).filter(c => c.last && dayKey(c.last) === today).length;
+  const time = p.time || {};
+  const minutes = days => Math.round(Object.entries(time).filter(([d]) => days == null || d >= addDays(today, -days + 1)).reduce((n, [, sec]) => n + sec, 0) / 60);
   return {
     decks: list,
     due: list.reduce((n, d) => n + d.due, 0),
     streak: streak(p.days, today),
     doneToday: p.days.includes(today),
     answeredToday,
+    minutes: { today: minutes(1), week: minutes(7), total: minutes(null) },
+    mastered: list.reduce((n, d) => n + d.mastered, 0),
     reminder: p.reminder,
   };
 }
@@ -125,6 +129,7 @@ function answer(email, items, now = Date.now()) {
   const r = revStore.get(key(email)) || {};
   r.cards ||= {};
   r.days ||= [];
+  r.time ||= {}; // day → seconds spent answering (3 min max counted per card)
   let applied = 0;
   for (const it of items) {
     const at = Math.min(Number(it.at) || now, now);
@@ -144,9 +149,12 @@ function answer(email, items, now = Date.now()) {
     c.due = addDays(day, INTERVAL_DAYS[c.box]);
     r.cards[it.cardId] = c;
     if (!r.days.includes(day)) r.days.push(day);
+    const ms = Math.min(Math.max(Number(it.ms) || 0, 0), 180000);
+    if (ms) r.time[day] = Math.round((r.time[day] || 0) + ms / 1000);
     applied++;
   }
   r.days = r.days.sort().slice(-400);
+  for (const d of Object.keys(r.time).sort().slice(0, -400)) delete r.time[d];
   revStore.set(key(email), r);
   return applied;
 }
@@ -191,6 +199,13 @@ function importDeck(email, deckId, title, cards, fiches) {
   decksStore.set(key(email), r);
 }
 
+/** A frozen copy of one notebook, for « Partager mon carnet ». */
+function deckSnapshot(email, deckId) {
+  const d = decksOf(email)[deckId];
+  return d ? { title: d.title || deckId, cards: d.cards || [], fiches: d.fiches || null } : null;
+}
+const hasDeck = (email, deckId) => Boolean(decksOf(email)[deckId]);
+
 /** One session fiche of a notebook (Markdown written from the course documents). */
 function fiche(email, deckId, sessionId) {
   const d = decksOf(email)[deckId];
@@ -222,4 +237,4 @@ function courseMaterial(email, deckId, sessionId, max = 18000) {
   return { title: d.title || deckId, session: sessionId || null, text };
 }
 
-module.exports = { decksStore, revStore, dayKey, addDays, streak, summary, session, answer, report, setReminder, reminderDue, importDeck, fiche, courseMaterial, INTERVAL_DAYS };
+module.exports = { decksStore, revStore, dayKey, addDays, streak, summary, session, answer, report, setReminder, reminderDue, importDeck, fiche, courseMaterial, deckSnapshot, hasDeck, INTERVAL_DAYS };

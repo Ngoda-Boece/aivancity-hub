@@ -236,6 +236,27 @@ export default {
     company: 'Company', role: 'Position', url: 'Offer link', statusLabel: 'Status', interviewAt: 'Interview date', notes: 'Notes',
     save: 'Save', saved: 'Saved.', deleteConfirm: ({ name }) => `Delete the application “${name}”?`,
   },
+  share: {
+    streak: 'Share my streak', score: 'Share', downloaded: 'Image saved: post it wherever you like.',
+    kickerStreak: 'Study streak', kickerSession: 'Study session', days: ({ n }) => `day${n > 1 ? 's' : ''} in a row`,
+    streakTitle: 'I study my courses a little every day.', firstTry: 'on the first try',
+    sessionOf: ({ s }) => `Session ${s} reviewed.`, sessionDone: 'Study session done.',
+    mastered: 'cards learned', thisWeek: 'this week', studied: 'of study', decks: ({ n }) => `notebook${n > 1 ? 's' : ''}`,
+    footer: 'Aivancity Hub · a little every day', text: 'My revision on Aivancity Hub',
+  },
+  deckshare: {
+    button: 'Share this notebook', title: ({ title }) => `Share “${title}”`,
+    lede: 'Create a link to a copy of this notebook (cards and notes). The person adds it to their revision; your progress stays yours.',
+    warning: 'This notebook comes from Aivancity courses: share it with students of the school only. The link expires after 30 days and you can remove it at any time.',
+    create: 'Create a link', link: 'Share link', send: 'Send', active: 'Active links', none: 'No active link.',
+    until: ({ date }) => `Valid until ${date}`, uses: ({ n }) => `added ${n} time${n > 1 ? 's' : ''}`, revoke: 'Remove', revoked: 'Link removed.',
+    shareTitle: ({ title }) => `Notebook “${title}”`, shareText: ({ title }) => `Here is my revision notebook “${title}” on Aivancity Hub.`,
+    receivedEyebrow: 'Shared notebook', from: ({ name }) => `Shared by ${name}`, cards: 'cards', fiches: 'notes', expires: 'expires on',
+    receivedNote: 'A copy of the notebook joins your revision. The notes are generated from the courses: read them critically.',
+    import: 'Add to my revision', imported: ({ n }) => `${n} cards added to your revision.`,
+    yours: 'This is your own share link.', already: 'You already have this notebook in Review.',
+    goneTitle: 'Link not found', goneBody: 'This link does not exist, has expired or was removed by its author.',
+  },
   feedback: {
     rateTitle: 'Rate the Hub', rateLede: 'A score from 1 to 5 and, if you like, a word on what you like or what bothers you. It helps us decide what to improve.',
     ratingLabel: 'Your score out of 5', star: ({ n }) => `${n} out of 5`, pickStar: 'Pick a score first.',
@@ -323,6 +344,7 @@ export default {
     notifLater: 'Notifications are not available here yet. You can turn them on later in Settings.',
   },
   revise: {
+    minutes: ({ today, week }) => `${today} min today · ${week} min this week`, sessionTime: ({ min }) => `${min} min of study`,
     eyebrow: 'Learning notebooks', lede: 'Five minutes a day on your course cards. A missed card comes back tomorrow, a known one later and later.',
     streakAria: ({ n }) => `Streak: ${n} day${n === 1 ? '' : 's'} in a row`, streakLabel: ({ n }) => (n === 1 ? 'day in a row' : 'days in a row'),
     streakLabelFull: ({ n }) => (n ? `${n} day${n === 1 ? '' : 's'} in a row` : 'No streak yet'),
@@ -367,13 +389,14 @@ export default {
     },
   },
   whatsnew: {
-    title: 'What’s new', lede: 'Since your last visit:', ok: 'Got it', cta: 'See Career', ctaHref: '#/career',
+    title: 'What’s new', lede: 'Since your last visit:', ok: 'Got it', cta: 'Review', ctaHref: '#/revise',
     items: [
-      { icon: 'briefcase', title: 'Application tracker', body: 'Your offers and applications in one place: to apply, sent, interviews, offers.' },
-      { icon: 'bell', title: 'What to do today', body: 'Follow-ups after 7 days of silence, interviews to prepare with Boece, offers not to miss.' },
-      { icon: 'party', title: 'Real events', body: 'Student life shows announcements from the school, the BDE and the clubs, with their source.' },
+      { icon: 'arrowUpRight', title: 'Duolingo-style sharing', body: 'An Aivancity Hub image of your streak or score, to post wherever you like.' },
+      { icon: 'timer', title: 'Study time', body: 'Minutes spent studying, today and this week.' },
+      { icon: 'users', title: 'Share my notebook', body: 'A link so a classmate adds a copy of your notebook to their revision.' },
     ],
   },
+
 
 
 };

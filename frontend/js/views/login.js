@@ -97,7 +97,9 @@ export default function loginView({ container, query }) {
     try {
       await api.post('/auth/login', formData(form));
       await loadSession();
-      navigate('/');
+      let next = '/';
+      try { next = sessionStorage.getItem('ah:after-login') || '/'; sessionStorage.removeItem('ah:after-login'); } catch { /* ignore */ }
+      navigate(/^\/[\w/-]*$/.test(next) ? next : '/');
     } catch (err) {
       showFieldErrors(form, err.details || { email: err.message });
     } finally {

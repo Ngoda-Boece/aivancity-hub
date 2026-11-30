@@ -236,6 +236,27 @@ export default {
     company: 'Entreprise', role: 'Poste', url: 'Lien de l’offre', statusLabel: 'Statut', interviewAt: 'Date de l’entretien', notes: 'Notes',
     save: 'Enregistrer', saved: 'Enregistré.', deleteConfirm: ({ name }) => `Supprimer la candidature « ${name} » ?`,
   },
+  share: {
+    streak: 'Partager ma série', score: 'Partager', downloaded: 'Image enregistrée : publie-la où tu veux.',
+    kickerStreak: 'Série de révision', kickerSession: 'Session de révision', days: ({ n }) => `jour${n > 1 ? 's' : ''} d’affilée`,
+    streakTitle: 'Je révise mes cours un peu chaque jour.', firstTry: 'du premier coup',
+    sessionOf: ({ s }) => `Séance ${s} révisée.`, sessionDone: 'Session de révision terminée.',
+    mastered: 'cartes acquises', thisWeek: 'cette semaine', studied: 'de révision', decks: ({ n }) => `carnet${n > 1 ? 's' : ''}`,
+    footer: 'Aivancity Hub · un peu chaque jour', text: 'Mes révisions sur Aivancity Hub',
+  },
+  deckshare: {
+    button: 'Partager ce carnet', title: ({ title }) => `Partager « ${title} »`,
+    lede: 'Crée un lien vers une copie de ce carnet (cartes et fiches). La personne l’ajoute à ses révisions ; ta progression reste à toi.',
+    warning: 'Ce carnet est tiré des cours d’Aivancity : partage-le seulement avec des étudiants de l’école. Le lien expire au bout de 30 jours et tu peux le retirer à tout moment.',
+    create: 'Créer un lien', link: 'Lien de partage', send: 'Envoyer', active: 'Liens actifs', none: 'Aucun lien actif.',
+    until: ({ date }) => `Valable jusqu’au ${date}`, uses: ({ n }) => `ajouté ${n} fois`, revoke: 'Retirer', revoked: 'Lien retiré.',
+    shareTitle: ({ title }) => `Carnet « ${title} »`, shareText: ({ title }) => `Je te partage mon carnet de révision « ${title} » sur Aivancity Hub.`,
+    receivedEyebrow: 'Carnet partagé', from: ({ name }) => `Partagé par ${name}`, cards: 'cartes', fiches: 'fiches', expires: 'expire le',
+    receivedNote: 'Une copie du carnet rejoint tes révisions. Les fiches sont générées à partir des cours : relis-les avec un esprit critique.',
+    import: 'Ajouter à mes révisions', imported: ({ n }) => `${n} cartes ajoutées à tes révisions.`,
+    yours: 'C’est ton propre lien de partage.', already: 'Tu as déjà ce carnet dans Réviser.',
+    goneTitle: 'Lien introuvable', goneBody: 'Ce lien n’existe pas, a expiré ou a été retiré par son auteur.',
+  },
   feedback: {
     rateTitle: 'Donner mon avis', rateLede: 'Une note de 1 à 5 et, si tu veux, un mot sur ce qui te plaît ou te gêne. Ça nous aide à savoir quoi améliorer.',
     ratingLabel: 'Ta note sur 5', star: ({ n }) => `${n} sur 5`, pickStar: 'Choisis d’abord une note.',
@@ -323,6 +344,7 @@ export default {
     notifLater: 'Les notifications ne sont pas disponibles ici pour l’instant. Tu pourras les activer plus tard dans Paramètres.',
   },
   revise: {
+    minutes: ({ today, week }) => `${today} min aujourd’hui · ${week} min cette semaine`, sessionTime: ({ min }) => `${min} min de révision`,
     eyebrow: 'Carnets d’apprentissage', lede: 'Cinq minutes par jour sur les cartes de tes cours. Une carte ratée revient demain, une carte sue revient de plus en plus tard.',
     streakAria: ({ n }) => `Série : ${n} jour${n > 1 ? 's' : ''} de suite`, streakLabel: ({ n }) => (n > 1 ? 'jours de suite' : 'jour de suite'),
     streakLabelFull: ({ n }) => (n ? `${n} jour${n > 1 ? 's' : ''} de suite` : 'Pas encore de série'),
@@ -367,13 +389,14 @@ export default {
     },
   },
   whatsnew: {
-    title: 'Quoi de neuf', lede: 'Depuis ta dernière visite :', ok: 'C’est noté', cta: 'Voir Carrière', ctaHref: '#/career',
+    title: 'Quoi de neuf', lede: 'Depuis ta dernière visite :', ok: 'C’est noté', cta: 'Réviser', ctaHref: '#/revise',
     items: [
-      { icon: 'briefcase', title: 'Suivi de candidatures', body: 'Tes offres et candidatures au même endroit : à postuler, envoyées, entretiens, offres.' },
-      { icon: 'bell', title: 'Quoi faire aujourd’hui', body: 'Relances après 7 jours sans nouvelles, entretiens à préparer avec Boece, offres à ne pas laisser filer.' },
-      { icon: 'party', title: 'Vrais événements', body: 'Vie étudiante affiche les annonces de l’école, du BDE et des clubs, avec leur source.' },
+      { icon: 'arrowUpRight', title: 'Partage façon Duolingo', body: 'Une image aux couleurs d’Aivancity Hub pour ta série ou ton score, à publier où tu veux.' },
+      { icon: 'timer', title: 'Temps de révision', body: 'Les minutes passées à réviser, aujourd’hui et cette semaine.' },
+      { icon: 'users', title: 'Partager mon carnet', body: 'Un lien pour qu’un camarade ajoute une copie de ton carnet à ses révisions.' },
     ],
   },
+
 
 
 };

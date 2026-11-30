@@ -33,9 +33,10 @@ export async function loadSession({ deck, session, n = 10 } = {}) {
   return cards;
 }
 
-export function recordAnswer(cardId, correct) {
+/** ms: time spent on the card (the server counts 3 minutes at most). */
+export function recordAnswer(cardId, correct, ms = 0) {
   const box = storage.get(outboxKey(), []);
-  box.push({ cardId, correct, at: Date.now() });
+  box.push({ cardId, correct, at: Date.now(), ms: Math.round(ms) });
   storage.set(outboxKey(), box.slice(-500));
   storage.set(userKey('revision-started'), true);
   flushAnswers().catch(() => {});
