@@ -8,6 +8,16 @@ const installListeners = new Set();
 
 export function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
+  // A new version took over while this page was open: some modules came from the
+  // old cache, others from the new one (e.g. texts shown as « agenda.title »).
+  // Reload once so the whole app is the same version. Not on the very first visit.
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    location.reload();
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(err => console.warn('[sw]', err.message));
   });

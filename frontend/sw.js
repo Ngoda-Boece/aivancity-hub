@@ -1,5 +1,5 @@
 /* Aivancity Hub — service worker: offline shell, push notifications. */
-const VERSION = 'hub-v19';
+const VERSION = 'hub-v20';
 // '/index.html' is not listed: the host redirects it to '/', and a redirected
 // response cannot answer a navigation (the browser would show its error page offline).
 const SHELL = [
@@ -11,7 +11,8 @@ const SHELL = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache (1 h), so a new version never stores old files.
+  event.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
