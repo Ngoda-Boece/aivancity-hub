@@ -60,7 +60,7 @@ export default function loginView({ container, query }) {
               </div>
               ${cfg.signup === 'invite' ? html`
               <div class="field">
-                <label for="invite">${t('login.invite')} <span class="faint">(${t('common.optional')})</span></label>
+                <label for="invite">${t('login.invite')} <span class="faint">(${t('login.inviteWhen')})</span></label>
                 <input class="input mono" id="invite" name="invite" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100">
                 <span class="hint">${t('login.inviteHint')}</span>
               </div>` : ''}

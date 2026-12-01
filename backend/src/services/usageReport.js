@@ -35,6 +35,7 @@ const CATALOG = [
   { id: 'jobs.search', label: 'Recherche d’offres', area: 'Carrière', match: r => r.name === 'jobs.search' },
   { id: 'tracker.add', label: 'Suivi de candidatures', area: 'Carrière', match: r => r.name === 'tracker.add' || r.name === 'tracker.status' },
   { id: 'settings', label: 'Paramètres', area: 'Compte', match: r => r.name === 'view' && r.view === 'settings' },
+  { id: 'agenda.connect', label: 'Connecter son agenda', area: 'Compte', match: r => r.name === 'agenda.connect' },
   { id: 'notif.enable', label: 'Activer les notifications', area: 'Compte', match: r => r.name === 'notif.enable' },
   { id: 'pwa.install', label: 'Installer l’app', area: 'Compte', match: r => r.name === 'pwa.install' },
   { id: 'feedback.send', label: 'Avis et messages à l’équipe', area: 'Compte', match: r => r.name === 'feedback.send' },

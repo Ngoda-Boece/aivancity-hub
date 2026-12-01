@@ -4,6 +4,8 @@ import { t } from '../core/i18n.js';
 import { state, storage, userKey } from '../core/state.js';
 import { isStandalone, pushSupported, currentSubscription } from '../core/pwa.js';
 import { openInstallGuide } from './install.js';
+import { openAgendaSetup } from './agenda.js';
+import { rerender } from '../core/router.js';
 
 /**
  * « Bien démarrer » : the four things a student can connect by himself, with
@@ -18,7 +20,7 @@ export async function setupSteps() {
   try { decks = (storage.get(userKey('revision-summary'), null)?.decks || []).length; } catch { /* none */ }
   // The calendar first: until it is connected, the home screen shows example classes.
   return [
-    { id: 'agenda', icon: 'calendar', done: agendaConnected(), href: '#/settings#calendar' },
+    { id: 'agenda', icon: 'calendar', done: agendaConnected(), action: 'agenda' },
     { id: 'install', icon: 'download', done: isStandalone(), action: 'install' },
     { id: 'notifs', icon: 'bell', done: Boolean(sub), href: '#/settings#notifications' },
     decks > 0
@@ -34,6 +36,7 @@ function stepRow(s) {
   const hint = s.done ? t(`setup.steps.${s.id}.done`) : t(`setup.steps.${s.id}.hint`);
   const action = s.done ? html`<span class="badge badge-ok">${icon('check')}${t('setup.doneBadge')}</span>`
     : s.action === 'install' ? html`<button class="btn btn-sm btn-primary" data-setup-install>${t(`setup.steps.${s.id}.cta`)}</button>`
+      : s.action === 'agenda' ? html`<button class="btn btn-sm btn-primary" data-setup-agenda>${t(`setup.steps.${s.id}.cta`)}</button>`
       : html`<a class="btn btn-sm btn-primary" href="${s.href}">${t(`setup.steps.${s.id}.cta`)}</a>`;
   return html`<li class="setup-step ${s.done ? 'is-done' : ''}">
     <span class="setup-check" aria-hidden="true">${icon(s.done ? 'check' : s.icon)}</span>
@@ -50,6 +53,7 @@ export async function paintSetup(el, { compact = false } = {}) {
     <div class="setup-progress"><div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${done}" aria-label="${t('setup.progressAria', { n: done, total: steps.length })}"><span style="width:${Math.round(done / steps.length * 100)}%"></span></div><span>${done}/${steps.length}</span></div>
     <ol class="setup-steps">${steps.map(stepRow)}</ol>`);
   $('[data-setup-install]', el)?.addEventListener('click', openInstallGuide);
+  $('[data-setup-agenda]', el)?.addEventListener('click', () => openAgendaSetup({ onDone: () => rerender() }));
   return { done, total: steps.length };
 }
 

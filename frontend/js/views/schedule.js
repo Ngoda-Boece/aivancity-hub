@@ -5,6 +5,7 @@ import { api } from '../core/api.js';
 import * as f from '../core/format.js';
 import { sourceBadge, emptyState, errorState } from '../components/bits.js';
 import { openModal } from '../components/modal.js';
+import { openAgendaSetup } from '../components/agenda.js';
 
 const START_H = 8;
 const END_H = 20;
@@ -71,7 +72,7 @@ export default function scheduleView({ container }) {
     mount($('[data-source-line]', container), html`${sourceBadge(source)} <span>${t('schedule.count', { n: events.length })}</span>`);
     mount($('[data-notice]', container), source === 'demo' ? html`
       <div class="notice notice-warn" style="margin-bottom:20px">${icon('info')}<div><strong>${t('schedule.demoTitle')}</strong>${t('schedule.demoBody')}${warnings?.length ? html`<br><small>${warnings.join(' · ')}</small>` : ''}</div>
-      <div class="actions"><a class="btn btn-sm btn-primary" href="#/settings#calendar">${t('schedule.connect')}</a></div></div>` : '');
+      <div class="actions"><button class="btn btn-sm btn-primary" type="button" data-agenda-open>${t('schedule.connect')}</button></div></div>` : '');
 
     if (!events.length) {
       mount(body, html`<div class="card">${emptyState('calendar', t('schedule.emptyTitle'), t('schedule.emptyBody'))}</div>`);
@@ -153,5 +154,6 @@ export default function scheduleView({ container }) {
   });
   on(container, 'click', '[data-ev]', (_e, b) => showEvent(events[+b.dataset.ev]));
   on(container, 'click', '[data-retry]', load);
+  on(container, 'click', '[data-agenda-open]', () => openAgendaSetup({ onDone: load }));
   load();
 }

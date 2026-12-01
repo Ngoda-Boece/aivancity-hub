@@ -10,6 +10,7 @@ import { toast, toastError } from '../components/toast.js';
 import { confirmDialog } from '../components/modal.js';
 import { paintInstallCard } from '../components/install.js';
 import { paintSetup, SCHOOL_SERVICES } from '../components/setup.js';
+import { openAgendaSetup, saveAgendaUrl } from '../components/agenda.js';
 import { paintFeedbackCards } from '../components/feedback.js';
 import { paintUsageCard } from '../components/usagecard.js';
 import { track } from '../core/analytics.js';
@@ -71,6 +72,17 @@ export default function settingsView({ container, anchor }) {
         </form>
       </section>` : ''}
 
+      <section class="card" id="calendar">
+        <div class="card-head"><h2>${t('settings.calendar')}</h2>${state.prefs.icsUrl || caps.outlook ? html`<span class="badge badge-ok">${icon('check')}${caps.outlook && !state.prefs.icsUrl ? 'Outlook' : t('agenda.connectedAs')}</span>` : html`<span class="badge">${t('agenda.notConnected')}</span>`}</div>
+        ${caps.outlook ? html`<div class="notice notice-ok" style="margin-bottom:16px">${icon('check')}<div>${t('settings.outlookOn')}</div></div>` : ''}
+        <p class="muted" style="margin-bottom:16px">${t('agenda.lede')}</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${state.prefs.icsUrl
+            ? html`<button class="btn" type="button" data-agenda-open>${icon('link')}${t('agenda.change')}</button><button class="btn btn-danger" type="button" data-ics-remove>${t('settings.icsRemove')}</button>`
+            : html`<button class="btn btn-primary" type="button" data-agenda-open>${icon('calendar')}${t('agenda.start')}</button>`}
+        </div>
+      </section>
+
       <section class="card">
         <div class="card-head"><h2>${t('settings.prefs')}</h2></div>
         <p class="muted" style="margin-bottom:8px">${t('settings.prefsLede')}</p>
@@ -100,56 +112,6 @@ export default function settingsView({ container, anchor }) {
         <div data-install></div>
       </section>
 
-      <section class="card" id="calendar">
-        <div class="card-head"><h2>${t('settings.calendar')}</h2>${caps.outlook ? html`<span class="badge badge-ok">${icon('check')}Outlook</span>` : ''}</div>
-        ${caps.outlook ? html`<div class="notice notice-ok" style="margin-bottom:16px">${icon('check')}<div>${t('settings.outlookOn')}</div></div>` : ''}
-        <p class="muted" style="margin-bottom:16px">${t('settings.calendarLede')}</p>
-        <form data-ics novalidate>
-          <div class="field">
-            <label for="ics">${t('settings.icsLabel')}</label>
-            <input class="input mono" id="ics" name="icsUrl" type="url" value="${state.prefs.icsUrl || ''}" placeholder="https://outlook.office365.com/owa/calendar/…/calendar.ics" spellcheck="false">
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-primary" type="submit">${icon('link')}${t('settings.icsSave')}</button>
-            ${state.prefs.icsUrl ? html`<button class="btn btn-danger" type="button" data-ics-remove>${t('settings.icsRemove')}</button>` : ''}
-          </div>
-        </form>
-        <details class="howto">
-          <summary>${t('settings.howto')}</summary>
-          <ol>
-            <li>${t('settings.howOutlook')}</li>
-            <li>${t('settings.howGoogle')}</li>
-            <li>${t('settings.howAimara')}</li>
-          </ol>
-        </details>
-      </section>
-
-      <section class="card" id="synchro-pc">
-        <div class="card-head"><h2>${t('pcsync.title')}</h2></div>
-        <p class="muted" style="margin-bottom:12px">${t('pcsync.lede')}</p>
-        <ol class="pcsync-steps">
-          <li>${t('pcsync.step1')}</li>
-          <li>${t('pcsync.step2')}</li>
-          <li>${t('pcsync.step3')}</li>
-        </ol>
-        <form data-pcsync novalidate>
-          <div class="field"><label for="pcsync-dir">${t('pcsync.dir')}</label>
-            <input class="input mono" id="pcsync-dir" name="dir" placeholder="C:\\Users\\toi\\OneDrive\\Documents\\Aivancity\\PGE3\\MLops\\_Blackboard" autocomplete="off" spellcheck="false">
-            <small class="faint">${t('pcsync.dirHint')}</small></div>
-          <div class="field"><label for="pcsync-deck">${t('pcsync.deck')}</label>
-            <input class="input mono" id="pcsync-deck" name="deck" placeholder="mlops" pattern="[a-z0-9-]{2,64}" autocomplete="off" spellcheck="false">
-            <small class="faint">${t('pcsync.deckHint')}</small></div>
-        </form>
-        <div class="pcsync-cmd" data-pcsync-cmd hidden>
-          <p><b>${t('pcsync.cmdTitle')}</b></p>
-          <pre class="mono" data-cmd></pre>
-          <button class="btn btn-sm" data-copy-cmd>${icon('copy')}${t('common.copy')}</button>
-          <p class="faint" style="margin-top:12px">${t('pcsync.auto')}</p>
-          <pre class="mono">npm run sync:docs -- --task</pre>
-        </div>
-        <p class="faint" style="font-size:var(--fs-xs);margin-top:12px">${t('pcsync.privacy')}</p>
-      </section>
-
       ${caps.scraping ? html`
       <section class="card">
         <div class="card-head"><h2>${t('settings.sync')}</h2><span data-sync-status></span></div>
@@ -173,6 +135,34 @@ export default function settingsView({ container, anchor }) {
 
       <div data-feedback style="display:contents"></div>
       <div data-usage style="display:contents"></div>
+
+      <details class="card advanced" id="synchro-pc">
+        <summary><span><b>${t('advanced.title')} · ${t('pcsync.title')}</b><small>${t('advanced.lede')}</small></span>${icon('chevronRight')}</summary>
+        <div class="advanced-body">
+        <p class="muted" style="margin-bottom:12px">${t('pcsync.lede')}</p>
+        <ol class="pcsync-steps">
+          <li>${t('pcsync.step1')}</li>
+          <li>${t('pcsync.step2')}</li>
+          <li>${t('pcsync.step3')}</li>
+        </ol>
+        <form data-pcsync novalidate>
+          <div class="field"><label for="pcsync-dir">${t('pcsync.dir')}</label>
+            <input class="input mono" id="pcsync-dir" name="dir" placeholder="C:\\Users\\toi\\OneDrive\\Documents\\Aivancity\\PGE3\\MLops\\_Blackboard" autocomplete="off" spellcheck="false">
+            <small class="faint">${t('pcsync.dirHint')}</small></div>
+          <div class="field"><label for="pcsync-deck">${t('pcsync.deck')}</label>
+            <input class="input mono" id="pcsync-deck" name="deck" placeholder="mlops" pattern="[a-z0-9-]{2,64}" autocomplete="off" spellcheck="false">
+            <small class="faint">${t('pcsync.deckHint')}</small></div>
+        </form>
+        <div class="pcsync-cmd" data-pcsync-cmd hidden>
+          <p><b>${t('pcsync.cmdTitle')}</b></p>
+          <pre class="mono" data-cmd></pre>
+          <button class="btn btn-sm" data-copy-cmd>${icon('copy')}${t('common.copy')}</button>
+          <p class="faint" style="margin-top:12px">${t('pcsync.auto')}</p>
+          <pre class="mono">npm run sync:docs -- --task</pre>
+        </div>
+        <p class="faint" style="font-size:var(--fs-xs);margin-top:12px">${t('pcsync.privacy')}</p>
+        </div>
+      </details>
 
       <section class="card">
         <div class="card-head"><h2>${t('settings.data')}</h2></div>
@@ -215,23 +205,12 @@ export default function settingsView({ container, anchor }) {
     }
   });
 
-  const icsForm = $('[data-ics]', container);
-  async function saveIcs(value) {
-    const btn = $('button[type=submit]', icsForm);
-    setBusy(btn, true);
-    try {
-      const { prefs } = await api.put('/me/prefs', { icsUrl: value });
-      state.prefs = prefs;
-      toast(value ? t('settings.icsSaved') : t('settings.icsRemoved'), { type: 'ok' });
-      rerender();
-    } catch (err) {
-      showFieldErrors(icsForm, { icsUrl: err.message });
-    } finally {
-      setBusy(btn, false);
-    }
-  }
-  icsForm.addEventListener('submit', e => { e.preventDefault(); saveIcs(icsForm.icsUrl.value.trim()); });
-  $('[data-ics-remove]', container)?.addEventListener('click', () => saveIcs(''));
+  /* Agenda: guided setup (where is your timetable → steps → paste → connect). */
+  on(container, 'click', '[data-agenda-open]', () => openAgendaSetup({ onDone: () => rerender() }));
+  $('[data-ics-remove]', container)?.addEventListener('click', async e => {
+    setBusy(e.currentTarget, true);
+    try { await saveAgendaUrl(''); toast(t('settings.icsRemoved'), { type: 'ok' }); rerender(); } catch (err) { toastError(err); setBusy(e.currentTarget, false); }
+  });
 
   /* Local sync */
   const syncBtn = $('[data-sync]', container);
@@ -324,6 +303,7 @@ export default function settingsView({ container, anchor }) {
     try { await navigator.clipboard.writeText($('[data-cmd]', pcOut).textContent); toast(t('common.copied'), { type: 'ok', timeout: 1800 }); } catch { toast(t('errors.clipboard'), { type: 'error' }); }
   });
   // Deep links such as #/settings#calendar land on the right card.
+  if (anchor === 'synchro-pc') $('#synchro-pc', container).open = true;
   if (anchor) requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
 
   const offInstall = paintInstallCard($('[data-install]', container));
