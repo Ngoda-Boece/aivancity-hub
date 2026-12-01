@@ -40,6 +40,22 @@
 .setup-card.is-first { order: -1; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .setup-lede { margin: -4px 0 14px; color: var(--ink-2); font-size: var(--fs-sm); }
 .setup-lede strong { color: var(--ink); }
+/* Computer: « Bien démarrer » must not fill the whole first screen; the four
+   steps sit on two columns so the greeting and the current class stay visible. */
+@media (min-width: 1101px) {
+  .setup-card .setup-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  .setup-card .setup-step:nth-child(2) { border-top: 0; }
+  .setup-card .setup-step { align-items: flex-start; }
+  .setup-card .setup-step > .btn, .setup-card .setup-step > .badge { margin-top: 2px; }
+  .setup-card .setup-lede { margin-bottom: 10px; }
+  .bento:has(.setup-card.is-first:not([hidden])) .hero-card { min-height: 0; }
+  .bento:has(.setup-card.is-first:not([hidden])) .hero-title { margin: 10px 0 8px; }
+}
+/* Between tablet and laptop widths, the greeting and the current class share a row. */
+@media (min-width: 900px) and (max-width: 1100px) {
+  .bento > .hero-card { grid-column: span 7; }
+  .bento > .next-card { grid-column: span 5; }
+}
 
 .next-card { display: flex; flex-direction: column; gap: 6px; min-height: 260px; }
 .next-count { font: var(--fw-semibold) 2.25rem/1.05 var(--font-display); letter-spacing: var(--ls-display); margin: 14px 0 auto; color: var(--gold-300); }
@@ -220,7 +236,8 @@
 
 .sim { display: grid; grid-template-columns: 1fr 300px; gap: 20px; align-items: start; }
 @media (max-width: 860px) { .sim { grid-template-columns: 1fr; } }
-.sim-row { display: grid; grid-template-columns: 1fr 96px 76px 40px; gap: 6px; margin-bottom: 6px; align-items: center; }
+.sim-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px 76px 40px; gap: 6px; margin-bottom: 6px; align-items: center; }
+@media (max-width: 400px) { .sim-row { grid-template-columns: minmax(0, 1fr) 64px 52px 36px; gap: 4px; } .sim-row .input { padding-inline: 8px; } .sim { min-width: 0; } }
 .sim-row .input { height: 40px; }
 .sim-head { font: var(--fw-bold) var(--fs-2xs)/1.2 var(--font-display); color: var(--muted); text-transform: uppercase; letter-spacing: var(--ls-caps); }
 .sim-target { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); }
@@ -978,3 +995,39 @@ html:has(dialog[open]) { overflow: hidden; }
 .advanced[open] > summary > svg[stroke="currentColor"] { transform: rotate(90deg); }
 .advanced-body { margin-top: 16px; }
 @media (prefers-reduced-motion: reduce) { .advanced > summary > svg { transition: none; } }
+
+/* ---------- Études : notes par matière, présentées pour encourager ---------- */
+.studies-demo:empty { display: none; }
+.studies-demo { margin-bottom: 16px; }
+.avg-line { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.avg-line .badge { align-self: center; }
+.avg-trend { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: var(--fs-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.avg-trend svg { width: 16px; height: 16px; flex: none; }
+.avg-trend.up { color: var(--ok-ink); }
+.avg-zeros { margin: 8px 0 0; font-size: var(--fs-xs); color: var(--muted); }
+.strengths { padding: 12px 14px; border-radius: var(--radius); background: var(--ok-soft); margin-bottom: 14px; }
+.strengths .eyebrow { display: inline-flex; align-items: center; gap: 6px; color: var(--ok-ink); }
+.strengths .eyebrow svg { width: 14px; height: 14px; }
+.strength-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.strength { font-size: var(--fs-sm); padding: 4px 10px; border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.strength b { font-variant-numeric: tabular-nums; margin-left: 2px; }
+.semester { border-top: 1px solid var(--line); }
+.semester:first-of-type { border-top: 0; }
+.semester > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 0; cursor: pointer; font-weight: var(--fw-semibold); list-style: none; }
+.semester > summary::-webkit-details-marker { display: none; }
+.semester > summary::before { content: '›'; display: inline-block; margin-right: 6px; transition: transform .15s; color: var(--muted); }
+.semester[open] > summary::before { transform: rotate(90deg); }
+.semester > summary span { flex: 1; }
+.semester > summary small { color: var(--muted); font-weight: var(--fw-regular, 400); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.subjects { list-style: none; margin: 0 0 8px; padding: 0; display: grid; }
+.subject { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.subject:first-child { border-top: 0; }
+.subject .row-main { flex: 1; min-width: 0; }
+.subject .row-title { white-space: normal; overflow: visible; }
+.subject-items { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 3px; font-size: var(--fs-xs); color: var(--muted); }
+.subject-items b { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.subject-items .is-zero { color: var(--warn-ink); }
+.subject-end { display: grid; justify-items: end; gap: 2px; flex: none; }
+.subject-end small { font-size: var(--fs-xs); color: var(--muted); }
+.grade-pill.badge-accent { background: var(--accent-soft); color: var(--accent-ink); }
+@media (prefers-reduced-motion: reduce) { .semester > summary::before { transition: none; } }

@@ -19,6 +19,17 @@ function deckForEvent(e, decks) {
   const title = norm(e.title);
   return decks.find(d => { const n = norm(d.title); return n && (title.includes(n) || n.includes(title)); }) || null;
 }
+/** Course names for documents that have no revision notebook yet. */
+const COURSE_TITLES = {
+  mlops: 'MLOps', 'data-governance': 'Data Governance', 'practical-ml': 'Practical Machine Learning',
+  'coding-ai-ds': 'Coding for AI & Data Science',
+};
+const courseTitle = id => COURSE_TITLES[id] || id.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
+/** Courses that only have documents (no notebook): shown too, without progress. */
+const docOnlyCourses = (docs, decks) => [...new Set(docs.map(d => d.deck))]
+  .filter(id => id && !decks.some(d => d.id === id))
+  .map(id => ({ id, title: courseTitle(id), total: 0, mastered: 0, due: 0, fiches: [], docOnly: true }));
+
 /** The fiche of that day, if the notebook has one dated that day. */
 const ficheForDay = (deck, day) => deck?.fiches?.find(fi => fi.date && fi.date.slice(0, 10) === day) || null;
 
@@ -57,11 +68,12 @@ export default function coursesView({ container }) {
       api.get('/revision'),
       api.get('/docs'),
     ]);
-    const decks = rev.status === 'fulfilled' ? rev.value.decks || [] : [];
+    const notebooks = rev.status === 'fulfilled' ? rev.value.decks || [] : [];
     const docs = docsRes.status === 'fulfilled' ? docsRes.value.docs || [] : [];
+    const decks = [...notebooks, ...docOnlyCourses(docs, notebooks)];
     const schedule = sched.status === 'fulfilled' ? sched.value : null;
     paintNow(schedule, decks, docs);
-    paintDecks(decks, docs, rev.status === 'rejected' ? rev.reason : null);
+    paintDecks(decks, docs, rev.status === 'rejected' && !decks.length ? rev.reason : null);
   }
 
   function docLink(d) {
@@ -79,7 +91,8 @@ export default function coursesView({ container }) {
     const running = new Date(e.start).getTime() <= nowMs;
     const deck = deckForEvent(e, decks);
     const fiche = ficheForDay(deck, f.dayKey(e.start));
-    const sessionDocs = deck && fiche ? docs.filter(d => d.deck === deck.id && d.session === fiche.session) : [];
+    const sessionDocs = !deck ? [] : fiche ? docs.filter(d => d.deck === deck.id && d.session === fiche.session)
+      : deck.docOnly ? docs.filter(d => d.deck === deck.id).slice(0, 4) : [];
     const subject = `${e.title} · ${f.longDate(e.start)}`;
     mount(el, html`
       <div class="card-head"><h2>${running ? t('courses.running') : t('courses.next')}</h2>${schedule.demo || schedule.source === 'demo' ? demoBadge() : ''}</div>
@@ -92,7 +105,7 @@ export default function coursesView({ container }) {
       ${fiche ? html`<a class="course-fiche" href="#/fiche/${deck.id}/${fiche.session}">${icon('book')}<span><b>${fiche.session} · ${fiche.title}</b><small>${t('courses.ficheOfDay')}</small></span>${icon('chevronRight')}</a>` : ''}
       ${sessionDocs.length ? html`<div class="doc-chips">${sessionDocs.map(docLink)}</div>` : ''}
       <div class="course-actions">
-        ${deck ? html`<a class="btn btn-sm btn-primary" href="#/assistant/study?course=${deck.id}${fiche ? `/${fiche.session}` : ''}">${icon('sparkles')}${t('courses.askStudy')}</a>
+        ${deck && !deck.docOnly ? html`<a class="btn btn-sm btn-primary" href="#/assistant/study?course=${deck.id}${fiche ? `/${fiche.session}` : ''}">${icon('sparkles')}${t('courses.askStudy')}</a>
           <a class="btn btn-sm" href="#/revise">${icon('target')}${t('courses.revise')}</a>` : ''}
         <a class="btn btn-sm" href="${outlookDraft(subject, t('courses.draftBody'))}" target="_blank" rel="noopener">${icon('mail')}${t('courses.writeTeacher')}</a>
         <a class="btn btn-sm btn-ghost" href="https://teams.microsoft.com/" target="_blank" rel="noopener">${icon('users')}Teams</a>
@@ -115,10 +128,10 @@ export default function coursesView({ container }) {
       return html`<section class="card course-deck">
         <div class="card-head"><h2>${d.title}</h2>
           <a class="btn btn-sm btn-ghost" href="${BLACKBOARD}" target="_blank" rel="noopener">${icon('external')}Blackboard</a></div>
-        <div class="deck-progress" role="img" aria-label="${t('courses.progressAria', { pct, mastered: d.mastered, total: d.total })}">
+        ${d.docOnly ? '' : html`<div class="deck-progress" role="img" aria-label="${t('courses.progressAria', { pct, mastered: d.mastered, total: d.total })}">
           <div class="bar"><i style="width:${pct}%"></i></div>
           <small>${t('courses.progress', { mastered: d.mastered, total: d.total })}${d.due ? ` · ${t('courses.due', { n: d.due })}` : ''}</small>
-        </div>
+        </div>`}
         ${!mine.length ? html`<p class="faint deck-nodocs">${t('courses.noDocs')} <a href="#/settings#synchro-pc">${t('courses.howSync')}</a></p>` : ''}
         <ul class="session-list">${sessions.map(s => {
           const fi = (d.fiches || []).find(x => x.session === s);
@@ -129,7 +142,7 @@ export default function coursesView({ container }) {
               <div class="session-body">
                 <div class="course-actions">
                   ${fi ? html`<a class="btn btn-sm" href="#/fiche/${d.id}/${s}">${icon('book')}${t('courses.readFiche')}</a>` : ''}
-                  <a class="btn btn-sm" href="#/assistant/study?course=${d.id}/${s}">${icon('sparkles')}${t('courses.askStudy')}</a>
+                  ${d.docOnly ? '' : html`<a class="btn btn-sm" href="#/assistant/study?course=${d.id}/${s}">${icon('sparkles')}${t('courses.askStudy')}</a>`}
                 </div>
                 ${sd.length ? html`<div class="doc-chips">${sd.map(docLink)}</div>` : ''}
               </div>

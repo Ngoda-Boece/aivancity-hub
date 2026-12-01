@@ -74,8 +74,11 @@ function walk(dir) {
 }
 
 /** « Séance M4 · 20-11 · … » → M04 ; « J01 », « D02 » aussi. */
-function sessionOf(rel) {
+function sessionOf(rel, deck) {
   const m = rel.match(/S[ée]ance\s+([A-Z])\s*0?(\d{1,2})\b/i) || rel.match(/(?:^|[\\/\s_-])([A-Z])(\d{2})(?:[\\/\s_.-]|$)/);
+  // « 01 Session 1 - Launch… » (Practical ML) → P01, with the course initial.
+  const n = !m && rel.match(/\bSession\s+0?(\d{1,2})\b/i);
+  if (n) return `${deck[0].toUpperCase()}${n[1].padStart(2, '0')}`;
   return m ? `${m[1].toUpperCase()}${m[2].padStart(2, '0')}` : null;
 }
 const kindOf = name => (/^support|cours|slides?/i.test(name) ? 'support' : /^tp\b|\btp\s*\d|travaux/i.test(name) ? 'tp' : 'document');
@@ -106,7 +109,7 @@ try {
       files.push({
         id: crypto.createHash('sha1').update(`${email}|${deck}|${rel.replace(/\\/g, '/')}`).digest('hex').slice(0, 16),
         sha: crypto.createHash('sha256').update(bytes).digest('hex'),
-        rel, pdf, size: bytes.length, title: name.replace(/\s+/g, ' ').trim(), kind: kindOf(name), session: sessionOf(rel),
+        rel, pdf, size: bytes.length, title: name.replace(/\s+/g, ' ').trim(), kind: kindOf(name), session: sessionOf(rel, deck),
       });
     }
 
