@@ -85,3 +85,22 @@ test('already-sent reminders are not repeated', async () => {
   for (const n of first) r.sent[n.key] = 1;
   assert.equal((await planFor(EMAIL, r, Date.parse('2026-12-01T07:50:00Z'))).filter(n => n.key.startsWith('c:')).length, 0);
 });
+
+test('timetable: a course ending or a new day entering the window is not a change', () => {
+  const { planChange } = require('../src/services/notifications');
+  const ev = (start, end, title, location = '') => ({ start, end, title, location });
+  const dg = ev('2026-12-01T08:00:00Z', '2026-12-01T10:00:00Z', 'Data Governance');
+  const ml = ev('2026-12-01T13:15:00Z', '2026-12-01T15:15:00Z', 'Practical ML', '109');
+  const far = ev('2026-12-15T08:00:00Z', '2026-12-15T10:00:00Z', 'MLOps');
+  const t0 = Date.parse('2026-12-01T07:00:00Z');
+  const first = planChange(null, [dg, ml], t0);
+  assert.equal(first.changed, false, 'first run never alerts');
+  // 4 h later: Data Governance is over and a course 14 days ahead appeared → no alert.
+  const later = planChange(first.plan, [ml, far], Date.parse('2026-12-01T11:00:00Z'));
+  assert.equal(later.changed, false);
+  // The room of a coming course changes → alert.
+  const moved = planChange(later.plan, [{ ...ml, location: '104' }, far], Date.parse('2026-12-01T11:05:00Z'));
+  assert.equal(moved.changed, true);
+  // A coming course is removed → alert.
+  assert.equal(planChange(moved.plan, [far], Date.parse('2026-12-01T11:10:00Z')).changed, true);
+});

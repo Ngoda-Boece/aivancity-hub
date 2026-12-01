@@ -11,7 +11,7 @@ const revision = require('./revision');
 
 /**
  * Push subscriptions and notification settings, keyed by school e-mail:
- *   { subs: [{ endpoint, keys, createdAt, label }], prefs, sent: { key: ts }, planHash }
+ *   { subs: [{ endpoint, keys, createdAt, label }], prefs, sent: { key: ts }, plan: { at, sigs } }
  */
 const pushStore = new JsonStore(path.join(config.dataDir, 'push.json'), 'push');
 
@@ -119,6 +119,19 @@ function planHash(events) {
 }
 
 /**
+ * Did the timetable change since the last run? Only courses that start after now and
+ * that both runs could see (the last run looked 14 days ahead) are compared.
+ */
+function planChange(prev, events, now) {
+  const sig = e => `${e.start}|${e.end}|${cleanTitle(e.title)}|${e.location || ''}`;
+  const upcoming = events.filter(e => new Date(e.start).getTime() > now);
+  const until = (prev?.at || now) + 13 * 24 * HOUR;
+  const common = list => list.filter(x => { const t = Date.parse(x.slice(0, x.indexOf('|'))); return t > now && t < until; }).sort().join('\n');
+  const sigs = upcoming.map(sig);
+  return { changed: Boolean(prev?.sigs) && common(prev.sigs) !== common(sigs), plan: { at: now, sigs }, hash: planHash(upcoming) };
+}
+
+/**
  * Decides which notifications are due for one user at `now`. Runs every
  * 5 minutes from the Workers cron trigger; `sent` keys make it idempotent.
  */
@@ -207,17 +220,19 @@ async function planFor(email, r, now) {
   if (rev && !sent[`r:${p.day}`]) out.push({ key: `r:${p.day}`, message: rev });
 
   // 5. Timetable changes (live iCal sources only; a snapshot never changes).
+  //    Only the period seen by both runs is compared: a course that ends, or a new day
+  //    entering the 14-day window, is not a change (it used to send an alert each time).
   if (schedule && ['ics', 'school-ics', 'outlook'].includes(schedule.source)) {
-    const upcoming = events.filter(e => new Date(e.end).getTime() > now);
-    const hash = planHash(upcoming);
-    if (r.planHash && r.planHash !== hash && prefs.changes) {
+    const { changed, plan, hash } = planChange(r.plan, events, now);
+    r.plan = plan;
+    delete r.planHash;
+    if (changed && prefs.changes) {
       out.push({ key: `p:${hash}`, message: {
         title: 'Ton emploi du temps a changé',
         body: 'Un cours des deux prochaines semaines a été ajouté, déplacé ou supprimé.',
         tag: 'plan-change', url: '/#/schedule',
       } });
     }
-    r.planHash = hash;
   }
   return out;
 }
@@ -259,4 +274,4 @@ async function runNotifications(now = Date.now()) {
   return { users: users.length, sent: total };
 }
 
-module.exports = { pushStore, publicState, subscribe, unsubscribe, setPrefs, notifyUser, runNotifications, planFor, DEFAULT_PREFS };
+module.exports = { pushStore, publicState, subscribe, unsubscribe, setPrefs, notifyUser, runNotifications, planFor, planChange, DEFAULT_PREFS };

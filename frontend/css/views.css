@@ -737,7 +737,8 @@ html:has(dialog[open]) { overflow: hidden; }
 .course-now-main h3 { font-size: var(--fs-lg, 1.2rem); margin: 0 0 4px; }
 .course-desc { margin: 4px 0 0; font-size: var(--fs-sm); }
 .sign-banner { margin-bottom: 12px; }
-.bento > .sign-banner { grid-column: 1 / -1; margin: 0; }
+/* The banner sits in a display:contents wrapper: it is still a grid item and must span the row. */
+.bento .sign-banner { grid-column: 1 / -1; margin: 0; }
 .course-fiche { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); color: inherit; text-decoration: none; }
 .course-fiche:hover { background: var(--bg-sunken); }
 .course-fiche > span { flex: 1; min-width: 0; }

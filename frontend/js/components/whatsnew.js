@@ -10,7 +10,7 @@ import { openModal } from './modal.js';
  * (it marks the release as seen). Bump RELEASE and the list in i18n to announce
  * the next update.
  */
-export const RELEASE = '2026-12-01-cours';
+export const RELEASE = '2026-12-01-alertes';
 const KEY = () => userKey('release-seen');
 
 export const markReleaseSeen = () => storage.set(KEY(), RELEASE);

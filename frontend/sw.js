@@ -1,5 +1,5 @@
 /* Aivancity Hub — service worker: offline shell, push notifications. */
-const VERSION = 'hub-v23';
+const VERSION = 'hub-v24';
 // '/index.html' is not listed: the host redirects it to '/', and a redirected
 // response cannot answer a navigation (the browser would show its error page offline).
 const SHELL = [

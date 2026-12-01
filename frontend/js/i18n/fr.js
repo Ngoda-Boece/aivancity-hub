@@ -436,6 +436,7 @@ export default {
   whatsnew: {
     title: 'Quoi de neuf', lede: 'Depuis ta dernière visite :', ok: 'C’est noté', cta: 'Voir mes notes', ctaHref: '#/studies',
     items: [
+      { icon: 'bell', title: 'Moins d’alertes en double', body: 'Fini les « Ton emploi du temps a changé » à chaque fin de cours : l’alerte ne part plus que si un cours est vraiment ajouté, déplacé ou supprimé. Le rappel « Signe ta présence » ne décale plus l’accueil.' },
       { icon: 'book', title: 'Nouveaux cours dans « Cours »', body: 'Les supports de Practical Machine Learning et de Coding for AI & Data Science sont arrivés, classés par séance quand c’est possible. Un cours s’affiche même sans carnet de révision.' },
       { icon: 'cap', title: 'Études : tes notes par matière', body: 'Ta moyenne avec sa mention, tes matières validées, tes points forts, et chaque matière avec ses notes. Moins de chiffres en vrac, plus de lisibilité.' },
       { icon: 'calendar', title: 'Connecter ton agenda, pas à pas', body: 'Choisis où se trouve ton emploi du temps (intranet, Outlook ou Google), suis les étapes, colle le lien : c’est fait.' },

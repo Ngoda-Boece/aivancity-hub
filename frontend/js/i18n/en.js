@@ -436,6 +436,7 @@ export default {
   whatsnew: {
     title: 'What’s new', lede: 'Since your last visit:', ok: 'Got it', cta: 'See my grades', ctaHref: '#/studies',
     items: [
+      { icon: 'bell', title: 'Fewer duplicate alerts', body: 'No more « Your timetable changed » after every class: the alert only fires when a class is really added, moved or removed. The « Sign in » reminder no longer shifts the home screen.' },
       { icon: 'book', title: 'New courses in « Courses »', body: 'Practical Machine Learning and Coding for AI & Data Science materials are here, sorted by session when possible. A course now shows even without a revision notebook.' },
       { icon: 'cap', title: 'Studies: your grades by subject', body: 'Your average with its mention, passed subjects, your strengths, and each subject with its grades. Fewer loose numbers, more clarity.' },
       { icon: 'calendar', title: 'Connect your calendar, step by step', body: 'Pick where your timetable lives (intranet, Outlook or Google), follow the steps, paste the link: done.' },
