@@ -43,7 +43,8 @@ export function openWelcome() {
     if (step === 'hello') {
       body = html`<h2 class="welcome-title" tabindex="-1">${t('welcome.hello', { name: first })}</h2>
         <p class="muted">${t('welcome.helloLede')}</p>
-        <ul class="welcome-list">${[['calendar', 'welcome.f1'], ['cap', 'welcome.f2'], ['sparkles', 'welcome.f3']].map(([ic, key]) => html`<li>${icon(ic)}<span>${t(key)}</span></li>`)}</ul>`;
+        <ul class="welcome-list">${[['calendar', 'welcome.f1'], ['cap', 'welcome.f2'], ['sparkles', 'welcome.f3']].map(([ic, key]) => html`<li>${icon(ic)}<span>${t(key)}</span></li>`)}</ul>
+        <p class="muted welcome-next">${t('welcome.next4')}</p>`;
     } else if (step === 'install') {
       body = html`<h2 class="welcome-title" tabindex="-1">${t('welcome.installTitle')}</h2>
         <p class="muted">${t('welcome.installLede')}</p>

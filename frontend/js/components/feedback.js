@@ -25,12 +25,71 @@ function stars(name, idPrefix) {
   </div>`;
 }
 
+/* ------------------------------------------------------------ photos */
+
+const MAX_PHOTOS = 3;
+const MAX_SIDE = 1600;
+
+/** Any image the browser can read → a JPEG Blob (max 1600 px, EXIF dropped) + a small preview. */
+async function toJpeg(file) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  let blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.82));
+  if (blob && blob.size > 1400 * 1024) blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.6));
+  if (!blob) throw new Error('encode');
+  const thumb = document.createElement('canvas');
+  const ts = 160 / Math.max(canvas.width, canvas.height);
+  thumb.width = Math.round(canvas.width * ts);
+  thumb.height = Math.round(canvas.height * ts);
+  thumb.getContext('2d').drawImage(canvas, 0, 0, thumb.width, thumb.height);
+  return { blob, preview: thumb.toDataURL('image/jpeg', 0.7) };
+}
+
+async function uploadPhoto(id, blob) {
+  const res = await fetch(`/api/feedback/${encodeURIComponent(id)}/photos`, {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'X-Requested-With': 'aivancity-hub', 'Content-Type': 'image/jpeg' },
+    body: blob,
+  });
+  if (!res.ok) throw new Error(`photo ${res.status}`);
+}
+
+function wirePhotos(form) {
+  const photos = [];
+  const box = $('[data-photos]', form);
+  const add = $('[data-photo-add]', form);
+  const paint = () => {
+    mount(box, html`${photos.map((p, i) => html`<figure class="fb-photo">
+      <img src="${p.preview}" alt="${t('feedback.photoAlt', { n: i + 1 })}">
+      <button type="button" class="btn btn-ghost icon-btn btn-sm" data-photo-remove="${i}" aria-label="${t('feedback.photoRemove', { n: i + 1 })}">${icon('x')}</button>
+    </figure>`)}`);
+    add.hidden = photos.length >= MAX_PHOTOS;
+  };
+  on(form, 'click', '[data-photo-remove]', (_e, b) => { photos.splice(Number(b.dataset.photoRemove), 1); paint(); });
+  $('[data-photo-input]', form).addEventListener('change', async e => {
+    const input = e.target;
+    const files = [...input.files].slice(0, MAX_PHOTOS - photos.length);
+    if (input.files.length > files.length) toast(t('feedback.photoMax', { n: MAX_PHOTOS }), { type: 'error' });
+    input.value = '';
+    for (const f of files) {
+      try { photos.push(await toJpeg(f)); } catch { toast(t('feedback.photoBad'), { type: 'error' }); }
+    }
+    paint();
+  });
+  return { list: () => photos, clear: () => { photos.length = 0; paint(); } };
+}
+
 async function send(form, body, done) {
   const btn = $('button[type=submit]', form);
   setBusy(btn, true);
   try {
-    await api.post('/feedback', { ...body, meta: meta() });
-    done();
+    const res = await api.post('/feedback', { ...body, meta: meta() });
+    await done(res);
   } catch (err) {
     if (err.details) showFieldErrors(form, err.details);
     toastError(err);
@@ -81,6 +140,13 @@ export function paintFeedbackCards(el) {
           </select></div>
         <div class="field"><label for="team-msg">${t('feedback.message')}</label>
           <textarea class="textarea" id="team-msg" name="message" maxlength="2000" required minlength="5" placeholder="${t('feedback.messagePh')}"></textarea></div>
+        <div class="field fb-photos-field">
+          <span class="label">${t('feedback.photos')}</span>
+          <div class="fb-photos" data-photos></div>
+          <label class="btn btn-sm fb-photo-add" data-photo-add>${icon('camera')}${t('feedback.photoAdd')}
+            <input type="file" accept="image/*" multiple class="sr-only" data-photo-input></label>
+          <p class="faint fb-photo-hint">${t('feedback.photoHint', { n: MAX_PHOTOS })}</p>
+        </div>
         <p class="faint" style="font-size:var(--fs-xs);margin:-4px 0 12px">${t('feedback.attached')}</p>
         <button class="btn btn-primary" type="submit">${icon('send')}${t('feedback.teamSend')}</button>
       </form>
@@ -92,14 +158,22 @@ export function paintFeedbackCards(el) {
     rate.querySelectorAll('.stars label').forEach(l => l.classList.remove('on'));
   });
   const team = $('[data-team]', el);
+  const teamPhotos = wirePhotos(team);
   team.addEventListener('submit', e => {
     e.preventDefault();
     const fd = new FormData(team);
     const message = String(fd.get('message') || '').trim();
     if (message.length < 5) { showFieldErrors(team, { message: t('feedback.tooShort') }); return; }
-    send(team, { kind: fd.get('kind'), message }, () => {
-      toast(t('feedback.thanksTeam'), { type: 'ok', timeout: 6000 });
+    send(team, { kind: fd.get('kind'), message }, async res => {
+      let failed = 0;
+      for (const p of teamPhotos.list()) {
+        if (res?.id == null) { failed++; continue; }
+        try { await uploadPhoto(res.id, p.blob); } catch { failed++; }
+      }
+      if (failed) toast(t('feedback.photoFailed', { n: failed }), { type: 'error', timeout: 8000 });
+      else toast(t('feedback.thanksTeam'), { type: 'ok', timeout: 6000 });
       team.reset();
+      teamPhotos.clear();
     });
   });
 }

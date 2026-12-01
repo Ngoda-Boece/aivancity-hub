@@ -10,15 +10,20 @@ import { openInstallGuide } from './install.js';
  * their real state and one action each. Services that only the school can turn
  * on are listed apart, so an « Off » never looks like the student's fault.
  */
+export const agendaConnected = () => Boolean(state.prefs?.icsUrl || state.capabilities?.outlook);
+
 export async function setupSteps() {
   const sub = pushSupported() ? await currentSubscription().catch(() => null) : null;
   let decks = 0;
   try { decks = (storage.get(userKey('revision-summary'), null)?.decks || []).length; } catch { /* none */ }
+  // The calendar first: until it is connected, the home screen shows example classes.
   return [
+    { id: 'agenda', icon: 'calendar', done: agendaConnected(), href: '#/settings#calendar' },
     { id: 'install', icon: 'download', done: isStandalone(), action: 'install' },
     { id: 'notifs', icon: 'bell', done: Boolean(sub), href: '#/settings#notifications' },
-    { id: 'agenda', icon: 'calendar', done: Boolean(state.prefs?.icsUrl || state.capabilities?.outlook), href: '#/settings#calendar' },
-    { id: 'revise', icon: 'target', done: decks > 0 && Boolean(storage.get(userKey('revision-started'), false)), href: '#/revise' },
+    decks > 0
+      ? { id: 'revise', icon: 'target', done: Boolean(storage.get(userKey('revision-started'), false)), href: '#/revise' }
+      : { id: 'deck', icon: 'book', done: false, href: '#/revise' },
   ];
 }
 
@@ -48,14 +53,22 @@ export async function paintSetup(el, { compact = false } = {}) {
   return { done, total: steps.length };
 }
 
-/** Home card: shown until the four steps are done, or hidden on request. */
+/**
+ * Home card: shown until the four steps are done, or hidden on request.
+ * A newcomer (calendar not connected yet) sees it first, with why it matters;
+ * it cannot be hidden before the calendar is connected.
+ */
 export async function mountSetupCard(slot) {
-  if (!slot || storage.get(userKey('setup-hidden'), false)) return;
+  if (!slot) return;
+  const fresh = !agendaConnected();
+  if (!fresh && storage.get(userKey('setup-hidden'), false)) return;
   const steps = await setupSteps();
   const done = steps.filter(s => s.done).length;
   if (done === steps.length) return;
   slot.hidden = false;
-  mount(slot, html`<div class="card-head"><h2>${t('setup.title')}</h2><button class="btn btn-ghost btn-sm" data-setup-hide>${t('setup.hide')}</button></div><div data-setup-body></div>`);
+  slot.classList.toggle('is-first', fresh);
+  mount(slot, html`<div class="card-head"><h2>${t('setup.title')}</h2>${fresh ? '' : html`<button class="btn btn-ghost btn-sm" data-setup-hide>${t('setup.hide')}</button>`}</div>
+    ${fresh ? html`<p class="setup-lede">${t('setup.newcomer')}</p>` : ''}<div data-setup-body></div>`);
   await paintSetup($('[data-setup-body]', slot), { compact: true });
   on(slot, 'click', '[data-setup-hide]', () => { storage.set(userKey('setup-hidden'), true); slot.hidden = true; });
 }

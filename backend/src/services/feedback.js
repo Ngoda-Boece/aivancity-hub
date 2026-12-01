@@ -11,7 +11,13 @@ const path = require('path');
 const config = require('../config');
 
 const db = () => globalThis.__HUB_ENV?.DB || null;
+const kv = () => globalThis.__HUB_ENV?.DOCS || null;
 const file = () => path.join(config.dataDir, 'feedback.jsonl');
+const photoDir = () => path.join(config.dataDir, 'feedback-photos');
+
+/** Photos joined to « Écrire à l'équipe » : at most 3, JPEG, sent within 15 min of the message. */
+const MAX_PHOTOS = 3;
+const PHOTO_WINDOW = 15 * 60 * 1000;
 
 async function add({ email, kind, rating = null, message = '', meta = {} }, now = Date.now()) {
   const row = { kind, email: email.toLowerCase(), rating, message, meta: JSON.stringify(meta), created: now };
@@ -22,8 +28,53 @@ async function add({ email, kind, rating = null, message = '', meta = {} }, now 
     return { id: r?.id ?? null };
   }
   fs.mkdirSync(config.dataDir, { recursive: true });
-  fs.appendFileSync(file(), `${JSON.stringify({ ...row, notified: 0 })}\n`);
-  return { id: null };
+  fs.appendFileSync(file(), `${JSON.stringify({ ...row, id: now, notified: 0 })}\n`);
+  return { id: now };
+}
+
+function readFile() {
+  try { return fs.readFileSync(file(), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch { return []; }
+}
+
+async function findRow(id) {
+  const d1 = db();
+  if (d1) return d1.prepare('SELECT id, kind, email, meta, created FROM feedback WHERE id = ?').bind(id).first();
+  return readFile().find(r => r.id === id) || null;
+}
+
+const photosOf = row => { try { return Number(JSON.parse(row?.meta || '{}').photos) || 0; } catch { return 0; } };
+const nodeCount = id => { try { return fs.readdirSync(photoDir()).filter(f => f.startsWith(`${id}-`)).length; } catch { return 0; } };
+const fail = code => Object.assign(new Error(code), { code });
+
+/**
+ * Adds one photo to the student's own message (not to a rating).
+ * Returns the new count, or throws { code }: not_found | too_late | too_many.
+ */
+async function addPhoto(id, email, bytes, now = Date.now()) {
+  const row = await findRow(id);
+  if (!row || row.email !== email.toLowerCase() || row.kind === 'rating') throw fail('not_found');
+  if (now - row.created > PHOTO_WINDOW) throw fail('too_late');
+  const d1 = db();
+  const store = kv();
+  if (d1) {
+    if (!store) throw fail('unavailable');
+    const n = photosOf(row);
+    if (n >= MAX_PHOTOS) throw fail('too_many');
+    await store.put(`fb/${id}/${n}`, bytes, { metadata: { type: 'image/jpeg', created: now } });
+    await d1.prepare("UPDATE feedback SET meta = json_set(COALESCE(meta, '{}'), '$.photos', ?) WHERE id = ?").bind(n + 1, id).run();
+    return n + 1;
+  }
+  const n = nodeCount(id);
+  if (n >= MAX_PHOTOS) throw fail('too_many');
+  fs.mkdirSync(photoDir(), { recursive: true });
+  fs.writeFileSync(path.join(photoDir(), `${id}-${n}.jpg`), Buffer.from(bytes));
+  return n + 1;
+}
+
+/** Photo bytes for the admin dashboard, or null. */
+async function photo(id, n) {
+  if (db()) return kv() ? kv().get(`fb/${id}/${n}`, 'arrayBuffer') : null;
+  try { return fs.readFileSync(path.join(photoDir(), `${id}-${n}.jpg`)); } catch { return null; }
 }
 
 /** Date of the student's last rating (to ask at most once a month). */
@@ -34,10 +85,7 @@ async function lastRatingAt(email) {
     const r = await d1.prepare("SELECT MAX(created) AS t FROM feedback WHERE email = ? AND kind = 'rating'").bind(key).first();
     return r?.t ?? null;
   }
-  try {
-    return fs.readFileSync(file(), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
-      .filter(r => r.email === key && r.kind === 'rating').reduce((m, r) => Math.max(m, r.created), 0) || null;
-  } catch { return null; }
+  return readFile().filter(r => r.email === key && r.kind === 'rating').reduce((m, r) => Math.max(m, r.created), 0) || null;
 }
 
 /** Cron (Workers): entries not yet announced to the admins; marks them as announced. */
@@ -53,18 +101,19 @@ async function takeUnnotified(limit = 20) {
 async function summary(since) {
   const d1 = db();
   let rows;
-  if (d1) rows = (await d1.prepare('SELECT kind, rating, message, created FROM feedback WHERE created >= ? ORDER BY created DESC LIMIT 500').bind(since).all()).results;
-  else {
-    try { rows = fs.readFileSync(file(), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(r => r.created >= since).reverse(); } catch { rows = []; }
-  }
+  if (d1) rows = (await d1.prepare('SELECT id, kind, rating, message, meta, created FROM feedback WHERE created >= ? ORDER BY created DESC LIMIT 500').bind(since).all()).results;
+  else rows = readFile().filter(r => r.created >= since).reverse();
   const ratings = rows.filter(r => r.kind === 'rating' && r.rating);
   const dist = [5, 4, 3, 2, 1].map(n => ({ stars: n, count: ratings.filter(r => r.rating === n).length }));
   return {
     count: ratings.length,
     avg: ratings.length ? Math.round((ratings.reduce((a, r) => a + r.rating, 0) / ratings.length) * 10) / 10 : null,
     dist,
-    recent: rows.filter(r => r.message).slice(0, 12).map(r => ({ kind: r.kind, rating: r.rating || null, message: r.message, created: r.created })),
+    recent: rows.filter(r => r.message).slice(0, 12).map(r => ({
+      id: r.id ?? null, kind: r.kind, rating: r.rating || null, message: r.message, created: r.created,
+      photos: d1 ? photosOf(r) : (r.id ? nodeCount(r.id) : 0),
+    })),
   };
 }
 
-module.exports = { add, lastRatingAt, takeUnnotified, summary };
+module.exports = { add, lastRatingAt, takeUnnotified, summary, addPhoto, photo, MAX_PHOTOS };

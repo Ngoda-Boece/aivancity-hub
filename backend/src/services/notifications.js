@@ -235,7 +235,7 @@ async function announceFeedback() {
   const first = items.find(i => i.message)?.message || '';
   const message = { title: `Retours : ${parts.join(' et ')}`, body: first.slice(0, 120) || 'Voir avec npm run retours.', tag: 'hub-feedback', url: '/#/settings' };
   let sent = 0;
-  for (const email of config.adminEmails) sent += (await notifyUser(email, message, { urgency: 'low', ttl: 24 * 3600, topic: 'hub-feedback' })).sent;
+  for (const email of config.adminEmails) sent += (await notifyUser(email, message, { urgency: 'normal', ttl: 24 * 3600, topic: 'hub-feedback' })).sent;
   return sent;
 }
 

@@ -3,7 +3,7 @@ import { toast, toastError } from '../components/toast.js';
 import { cachedTodos, loadTodos, onTodosChange, pendingCount, addTodo, toggleTodo, removeTodo, restoreTodo } from '../core/todos.js';
 import { mountInstallBanner } from '../components/install.js';
 import { loadSummary } from '../core/revision.js';
-import { mountSetupCard } from '../components/setup.js';
+import { mountSetupCard, agendaConnected } from '../components/setup.js';
 import { maybeAskRating } from '../components/feedback.js';
 import { signBanner } from './courses.js';
 import { icon } from '../core/icons.js';
@@ -244,7 +244,9 @@ export default function homeView({ container }) {
       mount($('[data-events-demo]', container), d.eventsDemo && d.events.length ? demoBadge() : '');
 
       const ann = d.announcements?.[0];
-      if (ann && !storage.get(userKey(`ann:${ann.id}`))) {
+      // The demo « connect your calendar » note is already the first step of « Bien démarrer ».
+      const coveredBySetup = ann?.id === 'a1' && !agendaConnected();
+      if (ann && !coveredBySetup && !storage.get(userKey(`ann:${ann.id}`))) {
         const el = document.createElement('div');
         el.className = 'notice notice-info home-ann';
         mount(el, html`${icon('info')}<div><strong>${pick(ann.title)}</strong>${pick(ann.body)}</div>

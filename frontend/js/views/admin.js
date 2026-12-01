@@ -185,12 +185,12 @@ export default function adminView({ container, query }) {
         d.students.map(s => [s.who, s.daysActive, s.sessions, f.dayMonth(s.first), f.relative(s.last), s.top.join(', ') || '–'])),
         { wide: true, sub: 'Chaque étudiant garde le même pseudonyme ; aucun nom, aucun contenu. « Toi », c’est ton compte.' })}
 
-      ${card('moi', 'Mon activité', d.me.length ? `<ol class="timeline">${d.me.map(e => `<li><time>${f.dayMonth(e.ts)} ${f.time(e.ts)}</time><span>${esc(e.what)}</span><small>${e.device === 'mobile|app' ? 'app' : e.device?.startsWith('mobile') ? 'téléphone' : 'ordinateur'}</small></li>`).join('')}</ol>` : '<p class="muted">Rien encore sur la période.</p>',
+      ${card('moi', 'Mon activité', d.me.length ? `<ol class="act-timeline">${d.me.map(e => `<li><time>${f.dayMonth(e.ts)} ${f.time(e.ts)}</time><span>${esc(e.what)}</span><small>${e.device === 'mobile|app' ? 'app' : e.device?.startsWith('mobile') ? 'téléphone' : 'ordinateur'}</small></li>`).join('')}</ol>` : '<p class="muted">Rien encore sur la période.</p>',
         { sub: 'Tes 80 dernières actions.' })}
 
       ${card('avis', 'Avis et messages des étudiants', d.feedback?.count || d.feedback?.recent?.length ? `
         ${d.feedback.count ? hbars(d.feedback.dist, { value: x => x.count, label: x => `${x.stars} ★` }) : ''}
-        <ul class="fb-list">${(d.feedback.recent || []).map(m => `<li><small>${f.dayMonth(m.created)} · ${m.kind === 'rating' ? `avis ${m.rating}/5` : m.kind === 'bug' ? 'problème' : m.kind === 'idea' ? 'idée' : 'autre'}</small><p>${esc(m.message)}</p></li>`).join('')}</ul>` : '<p class="muted">Aucun avis ni message sur la période.</p>',
+        <ul class="fb-list">${(d.feedback.recent || []).map(m => `<li><small>${f.dayMonth(m.created)} · ${m.kind === 'rating' ? `avis ${m.rating}/5` : m.kind === 'bug' ? 'problème' : m.kind === 'idea' ? 'idée' : 'autre'}</small><p>${esc(m.message)}</p>${m.photos && m.id != null ? `<div class="fb-list-photos">${Array.from({ length: Math.min(3, m.photos) }, (_, n) => `<a href="/api/admin/feedback/${encodeURIComponent(m.id)}/photos/${n}" target="_blank" rel="noopener"><img src="/api/admin/feedback/${encodeURIComponent(m.id)}/photos/${n}" alt="Photo ${n + 1} jointe au message" loading="lazy"></a>`).join('')}</div>` : ''}</li>`).join('')}</ul>` : '<p class="muted">Aucun avis ni message sur la période.</p>',
         { sub: 'Notes « Donner mon avis » et messages « Écrire à l’équipe ».' })}
 
       ${card('erreurs', 'Erreurs dans le navigateur', Object.keys(d.errors).length ? hbars(Object.entries(d.errors).map(([v, n]) => ({ v, n })), { value: x => x.n, label: x => x.v }) : '<p class="muted">Aucune erreur remontée. ✓</p>',

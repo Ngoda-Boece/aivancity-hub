@@ -19,4 +19,5 @@ for (const r of rows) {
   const when = new Date(r.created).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' });
   console.log(`- ${when} · ${label[r.kind] || r.kind}${r.rating ? ` ${r.rating}/5` : ''} · ${m.page || '?'} · ${m.version || ''}`);
   if (r.message) console.log(`    ${r.message.replace(/\n/g, '\n    ')}`);
+  if (m.photos) console.log(`    📷 ${m.photos} photo${m.photos > 1 ? 's' : ''} (à voir dans le tableau de bord #/admin)`);
 }

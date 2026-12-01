@@ -440,7 +440,26 @@ test('feedback: rating 1-5, message to the team, monthly ask, browser errors', a
   assert.equal((await call('POST', '/feedback', { kind: 'nope', message: 'hello world' })).status, 400);
   assert.equal((await call('POST', '/feedback', { kind: 'bug', message: 'hi' })).status, 400, 'too short');
   assert.equal((await call('POST', '/feedback', { kind: 'rating', rating: 5, message: 'Top', meta: { version: '2026-11-30', page: '/' } })).status, 201);
-  assert.equal((await call('POST', '/feedback', { kind: 'idea', message: 'Un mode examen serait utile.' })).status, 201);
+  const idea = await call('POST', '/feedback', { kind: 'idea', message: 'Un mode examen serait utile.' });
+  assert.equal(idea.status, 201);
+  const { id } = await idea.json();
+  assert.ok(id, 'the message id comes back for the photos');
+  // Photos: JPEG only, 3 at most, only on one's own message, read back by the admin.
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 0xff, 0xd9]);
+  const photo = (body, msg = id, type = 'image/jpeg') => fetch(`${base}/feedback/${msg}/photos`, {
+    method: 'POST', headers: { 'X-Requested-With': 'aivancity-hub', 'Content-Type': type, Cookie: cookie }, body,
+  });
+  assert.equal((await photo(Buffer.from('<svg/>'), id, 'image/jpeg')).status, 415, 'not a JPEG');
+  assert.equal((await photo(jpeg, 999)).status, 404, 'unknown message');
+  for (let n = 1; n <= 3; n++) assert.equal((await (await photo(jpeg)).json()).photos, n);
+  assert.equal((await photo(jpeg)).status, 409, '3 photos at most');
+  const back = await call('GET', `/admin/feedback/${id}/photos/0`);
+  assert.equal(back.status, 200);
+  assert.equal(back.headers.get('content-type'), 'image/jpeg');
+  assert.deepEqual(Buffer.from(await back.arrayBuffer()), jpeg);
+  assert.equal((await call('GET', `/admin/feedback/${id}/photos/5`)).status, 400);
+  const dash = await (await call('GET', '/admin/usage')).json();
+  assert.equal(dash.feedback.recent.find(m => m.id === id)?.photos, 3, 'the dashboard knows about the photos');
   st = await (await call('GET', '/feedback/status')).json();
   assert.equal(st.askRating, false, 'asked at most once a month');
   const lines = fs.readFileSync(path.join(process.env.DATA_DIR, 'feedback.jsonl'), 'utf8').trim().split(/\r?\n/).map(l => JSON.parse(l));
