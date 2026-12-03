@@ -9,6 +9,7 @@ import { t, getLang } from '../core/i18n.js';
 import { storage, userKey } from '../core/state.js';
 import { api, ApiError } from '../core/api.js';
 import { toast, toastError } from './toast.js';
+import { openModal } from './modal.js';
 import { RELEASE } from './whatsnew.js';
 
 const meta = () => ({
@@ -173,6 +174,7 @@ export function paintFeedbackCards(el) {
       if (failed) toast(t('feedback.photoFailed', { n: failed }), { type: 'error', timeout: 8000 });
       else toast(t('feedback.thanksTeam'), { type: 'ok', timeout: 6000 });
       team.reset();
+      document.dispatchEvent(new CustomEvent('hub:feedback-sent'));
       teamPhotos.clear();
     });
   });
@@ -233,4 +235,61 @@ export function reportClientErrors() {
     if (r?.name === 'AbortError' || r instanceof ApiError) return; // expected (offline, cancelled, shown to the student)
     post(r?.message || String(r), 'promise', r?.stack);
   });
+}
+
+/* ---------------------------------------------------- the team's answers */
+
+const fmtDay = ts => new Date(ts).toLocaleDateString(getLang() === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' });
+const KIND_ICON = { bug: 'alert', idea: 'sparkles', other: 'mail' };
+
+async function markSeen(items) {
+  for (const it of items) await api.post(`/feedback/${encodeURIComponent(it.id)}/seen`).catch(() => {});
+}
+
+/** Settings › « Mes messages » : what the student wrote and what the team answered. */
+export async function paintMyMessages(el, badgeEl) {
+  if (!el) return;
+  let data;
+  try { data = await api.get('/feedback/mine'); } catch { mount(el, ''); return; }
+  if (badgeEl) mount(badgeEl, data.unread ? html`<span class="badge badge-ok">${t('feedback.replyNew', { n: data.unread })}</span>` : '');
+  mount(el, html`
+    <div class="card-head"><h2>${t('feedback.mineTitle')}</h2></div>
+    ${data.items.length ? html`<ul class="my-msgs">${data.items.map(it => html`
+      <li class="${it.unread ? 'is-unread' : ''}">
+        <div class="my-msg">${icon(KIND_ICON[it.kind] || 'mail')}<div><small>${fmtDay(it.created)} · ${t(`feedback.kinds.${it.kind}`)}</small><p>${it.message}</p></div></div>
+        ${it.reply ? html`<div class="my-reply"><small>${t('feedback.replyFrom')} · ${fmtDay(it.replied)}</small><p>${it.reply}</p></div>`
+          : html`<p class="faint my-wait">${t('feedback.replyWaiting')}</p>`}
+      </li>`)}</ul>`
+      : html`<p class="muted">${t('feedback.mineEmpty')}</p>`}`);
+  const unread = data.items.filter(i => i.unread);
+  // Opening the list counts as reading only when the section is visible.
+  const group = el.closest('details');
+  const read = () => { if (unread.length) markSeen(unread.splice(0)).then(() => badgeEl && mount(badgeEl, '')); };
+  if (!group || group.open) read();
+  else group.addEventListener('toggle', () => group.open && read(), { once: true });
+}
+
+let repliesChecked = false;
+/** Once per app launch: shows the team's new answers in a window (after « Quoi de neuf » if both). */
+export function maybeShowReplies(route) {
+  if (repliesChecked || route?.public || route?.view === 'settings') return;
+  repliesChecked = true;
+  setTimeout(async () => {
+    let data;
+    try { data = await api.get('/feedback/mine'); } catch { return; }
+    const unread = data.items.filter(i => i.unread);
+    if (!unread.length) return;
+    const show = () => openModal({
+      title: t('feedback.replyTitle'),
+      body: html`<ul class="my-msgs">${unread.map(it => html`<li>
+        <div class="my-msg">${icon(KIND_ICON[it.kind] || 'mail')}<div><small>${t('feedback.replyYou')} · ${fmtDay(it.created)}</small><p>${it.message}</p></div></div>
+        <div class="my-reply"><small>${t('feedback.replyFrom')} · ${fmtDay(it.replied)}</small><p>${it.reply}</p></div></li>`)}</ul>`,
+      footer: html`<button class="btn btn-primary" data-close>${t('feedback.replyOk')}</button>`,
+      onClose: () => markSeen(unread),
+    });
+    // Never on top of another window: wait for it to close.
+    const open = document.querySelector('dialog[open]');
+    if (open) open.addEventListener('close', () => setTimeout(show, 400), { once: true });
+    else show();
+  }, 1500);
 }

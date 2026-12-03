@@ -81,7 +81,9 @@ function sessionOf(rel, deck) {
   if (n) return `${deck[0].toUpperCase()}${n[1].padStart(2, '0')}`;
   return m ? `${m[1].toUpperCase()}${m[2].padStart(2, '0')}` : null;
 }
-const kindOf = name => (/^support|cours|slides?/i.test(name) ? 'support' : /^tp\b|\btp\s*\d|travaux/i.test(name) ? 'tp' : 'document');
+/** Anything under a « Mes travaux » folder is the student's own work (shown apart in « Cours »). */
+const MINE = /(^|[\\/])(\d+[ _-]*)?mes[ _-]travaux[\\/]/i;
+const kindOf = (name, rel = '') => (MINE.test(rel) ? 'perso' : /^support|cours|slides?/i.test(name) ? 'support' : /^tp\b|\btp\s*\d|travaux/i.test(name) ? 'tp' : 'document');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-docs-'));
 let failed = false;
@@ -95,6 +97,8 @@ try {
     for (const p of walk(dir)) {
       const rel = path.relative(dir, p);
       let pdf = p;
+      // A Word/PowerPoint file already exported to PDF next to it: send the PDF only.
+      if (!/\.pdf$/i.test(p) && fs.existsSync(p.replace(/\.[^.]+$/, '.pdf'))) continue;
       if (!/\.pdf$/i.test(p)) {
         if (!office) { console.log(`  ignoré (LibreOffice absent pour convertir) : ${rel}`); continue; }
         const out = path.join(tmp, crypto.createHash('sha1').update(rel).digest('hex'));
@@ -109,7 +113,7 @@ try {
       files.push({
         id: crypto.createHash('sha1').update(`${email}|${deck}|${rel.replace(/\\/g, '/')}`).digest('hex').slice(0, 16),
         sha: crypto.createHash('sha256').update(bytes).digest('hex'),
-        rel, pdf, size: bytes.length, title: name.replace(/\s+/g, ' ').trim(), kind: kindOf(name), session: sessionOf(rel, deck),
+        rel, pdf, size: bytes.length, title: name.replace(/_/g, ' ').replace(/\s+/g, ' ').trim(), kind: kindOf(name, rel), session: MINE.test(rel) ? null : sessionOf(rel, deck),
       });
     }
 

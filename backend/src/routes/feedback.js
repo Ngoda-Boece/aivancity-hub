@@ -41,6 +41,35 @@ router.post('/feedback', rateLimit({ windowMs: 60 * 60 * 1000, max: 8, name: 'fe
   res.status(201).json({ ok: true, id });
 }));
 
+const isAdmin = req => config.adminEmails.includes(req.user.email.toLowerCase());
+const idParam = raw => {
+  const id = Number(raw);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new HttpError(400, 'validation', 'Message invalide.');
+  return id;
+};
+
+// The student's own messages and the team's answers.
+router.get('/feedback/mine', asyncRoute(async (req, res) => {
+  const items = await feedback.mine(req.user.email);
+  res.json({ items, unread: items.filter(i => i.unread).length });
+}));
+
+router.post('/feedback/:id/seen', asyncRoute(async (req, res) => {
+  const ok = await feedback.markSeen(idParam(req.params.id), req.user.email);
+  if (!ok) throw new HttpError(404, 'not_found', 'Message introuvable.');
+  res.json({ ok: true });
+}));
+
+// The team answers a message (ADMIN_EMAILS only); the student is told by the next cron run.
+router.post('/admin/feedback/:id/reply', rateLimit({ windowMs: 60 * 60 * 1000, max: 60, name: 'feedback-reply' }), asyncRoute(async (req, res) => {
+  if (!isAdmin(req)) throw new HttpError(403, 'forbidden', 'Réservé à l’administrateur du Hub.');
+  const id = idParam(req.params.id);
+  const text = cleanText(req.body?.message, feedback.REPLY_MAX);
+  if (text.length < 2) throw new HttpError(400, 'validation', 'Écris une réponse.', { message: 'Écris une réponse.' });
+  if (!(await feedback.reply(id, text))) throw new HttpError(404, 'not_found', 'Message introuvable.');
+  res.json({ ok: true });
+}));
+
 // Photos for « Écrire à l'équipe »: one JPEG per request (resized by the app), sent right after the message.
 const JPEG = b => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 const PHOTO_ERRORS = {

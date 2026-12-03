@@ -22,7 +22,7 @@ export default async function ficheView({ container, params }) {
     const { fiche } = await api.get(`/revision/fiche/${encodeURIComponent(params.deck)}/${encodeURIComponent(params.session)}`);
     mount(body, html`
       <header class="page-head fiche-head">
-        <div><span class="eyebrow">${fiche.deckTitle} · ${fiche.session}${fiche.date ? ` · ${f.longDate(fiche.date)}` : ''}</span>
+        <div><span class="eyebrow">${fiche.deckGroup ? `${fiche.deckGroup} › ` : ''}${fiche.deckTitle} ·${fiche.session}${fiche.date ? ` · ${f.longDate(fiche.date)}` : ''}</span>
           <h1>${fiche.title}</h1>
           <p class="faint">${t('fiche.generated')}</p></div>
       </header>

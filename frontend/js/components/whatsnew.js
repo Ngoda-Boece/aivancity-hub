@@ -10,10 +10,26 @@ import { openModal } from './modal.js';
  * (it marks the release as seen). Bump RELEASE and the list in i18n to announce
  * the next update.
  */
-export const RELEASE = '2026-12-01-alertes';
+export const RELEASE = '2026-12-03-tri-docs';
 const KEY = () => userKey('release-seen');
 
 export const markReleaseSeen = () => storage.set(KEY(), RELEASE);
+
+/**
+ * Only the items the student has not seen yet: each item carries the release
+ * that brought it (`since`: the RELEASE string, or just its YYYY-MM-DD), compared
+ * with the last release he closed (string order; same-day suffixes must sort
+ * in release order). Unknown last release (other device, cleared storage):
+ * only the latest day. At most MAX_ITEMS, newest first, so old news never
+ * come back on every update.
+ */
+const MAX_ITEMS = 5;
+export function unseenItems(seen, items = t('whatsnew.items'), release = RELEASE) {
+  const from = typeof seen === 'string' ? seen : null;
+  const latest = release.slice(0, 10);
+  const fresh = items.filter(it => (from ? it.since > from : String(it.since).startsWith(latest)));
+  return fresh.slice(0, MAX_ITEMS);
+}
 
 export function maybeWhatsNew(route) {
   if (route?.public || !state.user) return;
@@ -21,7 +37,8 @@ export function maybeWhatsNew(route) {
   if (storage.get(KEY()) === RELEASE || document.querySelector('dialog[open]')) return;
   setTimeout(() => {
     if (document.querySelector('dialog[open]') || storage.get(KEY()) === RELEASE) return;
-    const items = t('whatsnew.items');
+    const items = unseenItems(storage.get(KEY()));
+    if (!items.length) return markReleaseSeen();
     openModal({
       title: t('whatsnew.title'),
       body: html`<p class="muted" style="margin-bottom:14px">${t('whatsnew.lede')}</p>

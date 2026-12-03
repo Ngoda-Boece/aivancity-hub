@@ -1,6 +1,8 @@
 // Importe les cartes de révision d'un carnet (cartes.json, hors dépôt) pour un étudiant.
 //   node scripts/import-cartes.mjs --email prenom.nom@aivancity.education --deck mlops \
 //     --title "MLOps" --file "<_Carnet>\cartes.json" [--remote | --local]
+//     [--group "Clinic IA"]   dossier dans lequel le carnet est rangé (Cours et Réviser)
+//     [--remplace ancien-id]  supprime un ancien carnet remplacé par celui-ci
 // Sans --remote ni --local : écrit dans DATA_DIR/decks.json (serveur Node).
 // Les autres carnets de l'étudiant sont conservés ; l'historique de révision n'est pas touché.
 import fs from 'node:fs';
@@ -12,6 +14,8 @@ const email = String(arg('email', '')).toLowerCase();
 const deck = String(arg('deck', '')).toLowerCase();
 const title = String(arg('title', deck));
 const file = arg('file');
+const group = arg('group') && arg('group') !== true ? String(arg('group')).trim() : '';
+const replaces = arg('remplace') && arg('remplace') !== true ? String(arg('remplace')).toLowerCase() : '';
 if (!/^[^@\s]+@[^@\s]+$/.test(email) || !/^[a-z0-9-]{2,64}$/.test(deck) || !file || file === true) {
   console.error('Usage : --email <adresse> --deck <id> --title <titre> --file <cartes.json> [--remote|--local]');
   process.exit(1);
@@ -46,8 +50,8 @@ if (fichesDir && fichesDir !== true) {
   }
   if (!Object.keys(fiches).length) { console.error(`Aucune fiche (*.fiche.md) dans ${fichesDir}`); process.exit(1); }
 }
-const entry = { title, importedAt: new Date().toISOString(), cards: slim, ...(fiches ? { fiches } : {}) };
-const summary = `${slim.length} cartes, ${new Set(slim.map(c => c.session)).size} séances${fiches ? `, ${Object.keys(fiches).length} fiches` : ''}, carnet « ${title} » (${deck})`;
+const entry = { title, ...(group ? { group } : {}), importedAt: new Date().toISOString(), cards: slim, ...(fiches ? { fiches } : {}) };
+const summary = `${slim.length} cartes, ${new Set(slim.map(c => c.session)).size} séances${fiches ? `, ${Object.keys(fiches).length} fiches` : ''}, carnet « ${group ? `${group} › ` : ''}${title} » (${deck})${replaces ? `, remplace « ${replaces} »` : ''}`;
 const target = arg('remote') ? '--remote' : arg('local') ? '--local' : null;
 
 if (!target) {
@@ -57,6 +61,7 @@ if (!target) {
   all.users ||= {};
   all.users[email] ||= { decks: {} };
   all.users[email].decks[deck] = entry;
+  if (replaces && replaces !== deck) delete all.users[email].decks[replaces];
   fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(f, JSON.stringify(all, null, 2));
   console.log(`Importé dans ${f} : ${summary}.`);
@@ -68,6 +73,7 @@ if (!target) {
   const current = row ? JSON.parse(row.value) : { decks: {} };
   current.decks ||= {};
   current.decks[deck] = entry;
+  if (replaces && replaces !== deck) delete current.decks[replaces];
   // D1 refuses SQL statements over 100 KB: the value is built in a staging row
   // (ns « decks-import ») by chunks of 60 KB, then copied in one statement, so
   // the student's row is never left half-written.

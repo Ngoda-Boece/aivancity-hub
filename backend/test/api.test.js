@@ -460,6 +460,19 @@ test('feedback: rating 1-5, message to the team, monthly ask, browser errors', a
   assert.equal((await call('GET', `/admin/feedback/${id}/photos/5`)).status, 400);
   const dash = await (await call('GET', '/admin/usage')).json();
   assert.equal(dash.feedback.recent.find(m => m.id === id)?.photos, 3, 'the dashboard knows about the photos');
+  // Replies: the admin answers, the student sees it once (unread → seen).
+  let mine = await (await call('GET', '/feedback/mine')).json();
+  assert.deepEqual(mine.items.map(i => [i.kind, i.reply, i.unread]), [['idea', null, false]], 'ratings are not listed');
+  assert.equal((await call('POST', `/admin/feedback/${id}/reply`, { message: '' })).status, 400);
+  assert.equal((await call('POST', '/admin/feedback/999/reply', { message: 'Merci !' })).status, 404);
+  assert.equal((await call('POST', `/admin/feedback/${id}/reply`, { message: 'Merci, c’est prévu !' })).status, 200);
+  mine = await (await call('GET', '/feedback/mine')).json();
+  assert.equal(mine.unread, 1);
+  assert.equal(mine.items[0].reply, 'Merci, c’est prévu !');
+  assert.equal((await call('GET', '/admin/usage').then(r => r.json())).feedback.recent.find(m => m.id === id)?.reply, 'Merci, c’est prévu !');
+  assert.equal((await call('POST', '/feedback/999/seen')).status, 404);
+  assert.equal((await call('POST', `/feedback/${id}/seen`)).status, 200);
+  assert.equal((await (await call('GET', '/feedback/mine')).json()).unread, 0);
   st = await (await call('GET', '/feedback/status')).json();
   assert.equal(st.askRating, false, 'asked at most once a month');
   const lines = fs.readFileSync(path.join(process.env.DATA_DIR, 'feedback.jsonl'), 'utf8').trim().split(/\r?\n/).map(l => JSON.parse(l));

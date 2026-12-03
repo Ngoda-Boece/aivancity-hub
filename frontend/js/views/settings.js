@@ -11,13 +11,27 @@ import { confirmDialog } from '../components/modal.js';
 import { paintInstallCard } from '../components/install.js';
 import { paintSetup, SCHOOL_SERVICES } from '../components/setup.js';
 import { openAgendaSetup, saveAgendaUrl } from '../components/agenda.js';
-import { paintFeedbackCards } from '../components/feedback.js';
+import { paintFeedbackCards, paintMyMessages } from '../components/feedback.js';
 import { paintUsageCard } from '../components/usagecard.js';
 import { track } from '../core/analytics.js';
 import {
   isStandalone, isIos,
   pushSupported, currentSubscription, enablePush, disablePush,
 } from '../core/pwa.js';
+
+/**
+ * One foldable section of the settings page (retour du 01/12 : « page trop longue »).
+ * Closed by default; a deep link (#/settings#calendar) opens the section that holds it.
+ */
+const group = (id, ic, body, badge = '') => html`
+  <details class="settings-group" id="g-${id}" data-group="${id}">
+    <summary>
+      <span class="tile-icon">${icon(ic)}</span>
+      <span class="settings-group-text"><b>${t(`settings.groups.${id}.title`)}</b><small>${t(`settings.groups.${id}.hint`)}</small></span>
+      ${badge}${icon('chevronRight')}
+    </summary>
+    <div class="settings-group-body">${body}</div>
+  </details>`;
 
 export default function settingsView({ container, anchor }) {
   const u = state.user;
@@ -41,6 +55,7 @@ export default function settingsView({ container, anchor }) {
         <button class="btn" data-logout>${icon('logout')}${t('settings.logout')}</button>
       </section>
 
+      ${group('account', 'user', html`
       <section class="card">
         <form data-name novalidate>
           <div class="field" style="margin-bottom:0">
@@ -70,8 +85,9 @@ export default function settingsView({ container, anchor }) {
           </div>
           <button class="btn btn-primary" type="submit">${t('settings.passwordSave')}</button>
         </form>
-      </section>` : ''}
+      </section>` : ''}`)}
 
+      ${group('agenda', 'calendar', html`
       <section class="card" id="calendar">
         <div class="card-head"><h2>${t('settings.calendar')}</h2>${state.prefs.icsUrl || caps.outlook ? html`<span class="badge badge-ok">${icon('check')}${caps.outlook && !state.prefs.icsUrl ? 'Outlook' : t('agenda.connectedAs')}</span>` : html`<span class="badge">${t('agenda.notConnected')}</span>`}</div>
         ${caps.outlook ? html`<div class="notice notice-ok" style="margin-bottom:16px">${icon('check')}<div>${t('settings.outlookOn')}</div></div>` : ''}
@@ -81,8 +97,9 @@ export default function settingsView({ container, anchor }) {
             ? html`<button class="btn" type="button" data-agenda-open>${icon('link')}${t('agenda.change')}</button><button class="btn btn-danger" type="button" data-ics-remove>${t('settings.icsRemove')}</button>`
             : html`<button class="btn btn-primary" type="button" data-agenda-open>${icon('calendar')}${t('agenda.start')}</button>`}
         </div>
-      </section>
+      </section>`, state.prefs.icsUrl || caps.outlook ? '' : html`<span class="badge">${t('agenda.notConnected')}</span>`)}
 
+      ${group('display', 'sun', html`
       <section class="card">
         <div class="card-head"><h2>${t('settings.prefs')}</h2></div>
         <p class="muted" style="margin-bottom:8px">${t('settings.prefsLede')}</p>
@@ -99,14 +116,16 @@ export default function settingsView({ container, anchor }) {
             ${['system', 'light', 'dark'].map(m => html`<button data-theme-mode="${m}" aria-pressed="${getThemePref() === m}">${t(`settings.themes.${m}`)}</button>`)}
           </div>
         </div>
-      </section>
+      </section>`)}
 
+      ${group('notif', 'bell', html`
       <section class="card" id="notifications">
         <div class="card-head"><h2>${t('settings.notif')}</h2><span data-push-badge></span></div>
         <p class="muted" style="margin-bottom:16px">${t('settings.notifLede')}</p>
         <div data-push></div>
-      </section>
+      </section>`)}
 
+      ${group('app', 'download', html`
       <section class="card" id="install">
         <div class="card-head"><h2>${t('settings.install')}</h2></div>
         <div data-install></div>
@@ -131,10 +150,23 @@ export default function settingsView({ container, anchor }) {
           <div class="row"><div class="tile-icon">${icon(ic)}</div>
             <div class="row-main"><div class="row-title">${t(`settings.cap.${k}`)}</div><div class="row-sub">${t(`settings.capHint.${k}`)}</div></div>
             <span class="badge ${caps[k] ? 'badge-ok' : ''}">${caps[k] ? t('settings.on') : t(k === 'scraping' ? 'setup.localOnly' : 'setup.notYet')}</span></div>`)}</div>
-      </section>
+      </section>`)}
 
-      <div data-feedback style="display:contents"></div>
+      ${group('help', 'mail', html`
+      <section class="card" id="mes-messages"><div data-my-messages></div></section>
+      <div data-feedback style="display:contents"></div>`, html`<span data-unread-badge></span>`)}
+
+      ${group('privacy', 'info', html`
       <div data-usage style="display:contents"></div>
+      <section class="card">
+        <div class="card-head"><h2>${t('settings.data')}</h2></div>
+        <p class="muted" style="margin-bottom:8px">${t('settings.dataLede')}</p>
+        <div class="setting-row">
+          <div><b>${t('settings.clear')}</b><small>${t('settings.clearHint')}</small></div>
+          <button class="btn btn-danger" data-clear>${icon('trash')}${t('settings.clearBtn')}</button>
+        </div>
+        <p class="faint" style="font-size:var(--fs-xs);margin-top:12px">${t('settings.privacy')}</p>
+      </section>`)}
 
       <details class="card advanced" id="synchro-pc">
         <summary><span><b>${t('advanced.title')} · ${t('pcsync.title')}</b><small>${t('advanced.lede')}</small></span>${icon('chevronRight')}</summary>
@@ -163,16 +195,6 @@ export default function settingsView({ container, anchor }) {
         <p class="faint" style="font-size:var(--fs-xs);margin-top:12px">${t('pcsync.privacy')}</p>
         </div>
       </details>
-
-      <section class="card">
-        <div class="card-head"><h2>${t('settings.data')}</h2></div>
-        <p class="muted" style="margin-bottom:8px">${t('settings.dataLede')}</p>
-        <div class="setting-row">
-          <div><b>${t('settings.clear')}</b><small>${t('settings.clearHint')}</small></div>
-          <button class="btn btn-danger" data-clear>${icon('trash')}${t('settings.clearBtn')}</button>
-        </div>
-        <p class="faint" style="font-size:var(--fs-xs);margin-top:12px">${t('settings.privacy')}</p>
-      </section>
     </div>`);
 
   on(container, 'click', '[data-lang]', (_e, b) => { if (b.dataset.lang !== getLang()) emit('lang', b.dataset.lang); });
@@ -285,6 +307,9 @@ export default function settingsView({ container, anchor }) {
   /* « Bien démarrer » : what the student connects himself, with one action per step. */
   paintSetup($('[data-setup]', container));
   paintFeedbackCards($('[data-feedback]', container));
+  const paintMine = () => paintMyMessages($('[data-my-messages]', container), $('[data-unread-badge]', container));
+  paintMine();
+  document.addEventListener('hub:feedback-sent', paintMine);
   paintUsageCard($('[data-usage]', container));
 
   /* Synchro from the PC: builds the exact command from the folder typed in (the Hub never reads the PC itself). */
@@ -304,6 +329,9 @@ export default function settingsView({ container, anchor }) {
   });
   // Deep links such as #/settings#calendar land on the right card.
   if (anchor === 'synchro-pc') $('#synchro-pc', container).open = true;
+  const target = anchor ? container.querySelector(`#${CSS.escape(anchor)}`) : null;
+  const holder = target?.closest('details.settings-group');
+  if (holder) holder.open = true;
   if (anchor) requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
 
   const offInstall = paintInstallCard($('[data-install]', container));
@@ -381,5 +409,5 @@ export default function settingsView({ container, anchor }) {
     } catch (err) { toastError(err); }
   });
 
-  return { destroy: () => { clearTimeout(pollTimer); clearTimeout(nameTimer); offInstall(); } };
+  return { destroy: () => { clearTimeout(pollTimer); clearTimeout(nameTimer); offInstall(); document.removeEventListener('hub:feedback-sent', paintMine); } };
 }

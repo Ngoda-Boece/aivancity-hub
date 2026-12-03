@@ -15,7 +15,7 @@ import { openPalette, installPaletteShortcut } from './components/palette.js';
 import { openModal } from './components/modal.js';
 import { toast } from './components/toast.js';
 import { registerServiceWorker } from './core/pwa.js';
-import { reportClientErrors } from './components/feedback.js';
+import { reportClientErrors, maybeShowReplies } from './components/feedback.js';
 import { startUsage, trackView } from './core/analytics.js';
 
 registerServiceWorker();
@@ -164,6 +164,7 @@ async function boot() {
       window.scrollTo({ top: 0 });
       maybeWelcome(route);
       maybeWhatsNew(route);
+      maybeShowReplies(route);
       if (!route.public) trackView(route.view);
     },
   });

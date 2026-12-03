@@ -4,6 +4,7 @@ import { state } from '../core/state.js';
 import { api } from '../core/api.js';
 import * as f from '../core/format.js';
 import { skeletonRows, errorState, emptyState } from '../components/bits.js';
+import { toast, toastError } from '../components/toast.js';
 
 /**
  * Admin dashboard: how the Hub is used, to improve it for future students.
@@ -16,6 +17,16 @@ const nf = n => new Intl.NumberFormat('fr-FR').format(n).replace(/ /g, ' ');
 const pc = n => `${String(n).replace('.', ',')} %`;
 const DAYS_FR = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+/** Answer to a student's message: sent as a notification by the next cron run, shown in his settings. */
+function replyBox(m) {
+  const status = m.reply ? `Répondu le ${f.dayMonth(m.replied)}${m.replySeen ? ' · lu' : ' · pas encore lu'}` : 'Pas encore de réponse';
+  return `<form class="fb-reply" data-reply="${esc(m.id)}">
+    ${m.reply ? `<p class="fb-reply-sent"><small>${esc(status)}</small>${esc(m.reply)}</p>` : `<small>${esc(status)}</small>`}
+    <textarea class="textarea" name="message" rows="2" maxlength="2000" placeholder="Répondre à l’étudiant (tutoiement, 3–4 phrases)…" aria-label="Réponse au message"></textarea>
+    <button class="btn btn-sm btn-primary" type="submit">${m.reply ? 'Remplacer la réponse' : 'Envoyer la réponse'}</button>
+  </form>`;
+}
 
 /* ---------------- charts (SVG strings) ---------------- */
 
@@ -190,7 +201,7 @@ export default function adminView({ container, query }) {
 
       ${card('avis', 'Avis et messages des étudiants', d.feedback?.count || d.feedback?.recent?.length ? `
         ${d.feedback.count ? hbars(d.feedback.dist, { value: x => x.count, label: x => `${x.stars} ★` }) : ''}
-        <ul class="fb-list">${(d.feedback.recent || []).map(m => `<li><small>${f.dayMonth(m.created)} · ${m.kind === 'rating' ? `avis ${m.rating}/5` : m.kind === 'bug' ? 'problème' : m.kind === 'idea' ? 'idée' : 'autre'}</small><p>${esc(m.message)}</p>${m.photos && m.id != null ? `<div class="fb-list-photos">${Array.from({ length: Math.min(3, m.photos) }, (_, n) => `<a href="/api/admin/feedback/${encodeURIComponent(m.id)}/photos/${n}" target="_blank" rel="noopener"><img src="/api/admin/feedback/${encodeURIComponent(m.id)}/photos/${n}" alt="Photo ${n + 1} jointe au message" loading="lazy"></a>`).join('')}</div>` : ''}</li>`).join('')}</ul>` : '<p class="muted">Aucun avis ni message sur la période.</p>',
+        <ul class="fb-list">${(d.feedback.recent || []).map(m => `<li><small>${f.dayMonth(m.created)} · ${m.kind === 'rating' ? `avis ${m.rating}/5` : m.kind === 'bug' ? 'problème' : m.kind === 'idea' ? 'idée' : 'autre'}</small><p>${esc(m.message)}</p>${m.photos && m.id != null ? `<div class="fb-list-photos">${Array.from({ length: Math.min(3, m.photos) }, (_, n) => `<a href="/api/admin/feedback/${encodeURIComponent(m.id)}/photos/${n}" target="_blank" rel="noopener"><img src="/api/admin/feedback/${encodeURIComponent(m.id)}/photos/${n}" alt="Photo ${n + 1} jointe au message" loading="lazy"></a>`).join('')}</div>` : ''}${m.kind !== 'rating' && m.id != null ? replyBox(m) : ''}</li>`).join('')}</ul>` : '<p class="muted">Aucun avis ni message sur la période.</p>',
         { sub: 'Notes « Donner mon avis » et messages « Écrire à l’équipe ».' })}
 
       ${card('erreurs', 'Erreurs dans le navigateur', Object.keys(d.errors).length ? hbars(Object.entries(d.errors).map(([v, n]) => ({ v, n })), { value: x => x.n, label: x => x.v }) : '<p class="muted">Aucune erreur remontée. ✓</p>',
@@ -215,6 +226,20 @@ export default function adminView({ container, query }) {
     load();
   });
   on(container, 'click', '[data-refresh]', () => load());
+  container.addEventListener('submit', async e => {
+    const form = e.target.closest('[data-reply]');
+    if (!form) return;
+    e.preventDefault();
+    const message = form.message.value.trim();
+    if (message.length < 2) return form.message.focus();
+    const btn = form.querySelector('button');
+    btn.disabled = true;
+    try {
+      await api.post(`/admin/feedback/${encodeURIComponent(form.dataset.reply)}/reply`, { message });
+      toast('Réponse enregistrée : l’étudiant sera prévenu dans les 5 minutes.', { type: 'ok' });
+      load();
+    } catch (err) { toastError(err); btn.disabled = false; }
+  });
   on(container, 'click', '[data-retry]', () => load());
   on(container, 'click', '[data-table]', (_e, b) => { const id = b.dataset.table; if (tables.has(id)) tables.delete(id); else tables.add(id); paint(); });
 

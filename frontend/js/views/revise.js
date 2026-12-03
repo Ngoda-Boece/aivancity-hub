@@ -7,6 +7,7 @@ import { t } from '../core/i18n.js';
 import { toast, toastError } from '../components/toast.js';
 import { openModal } from '../components/modal.js';
 import { emptyState, errorState } from '../components/bits.js';
+import { byGroup } from '../core/decks.js';
 import {
   loadSummary, loadSession, recordAnswer, reportCard, saveReminder, pendingAnswers,
   checkTrous, shuffle, rich, flushAnswers,
@@ -34,6 +35,23 @@ export default function reviseView({ container, query }) {
 
   /* ------------------------------------------------------------ home */
   let paintId = 0;
+  /** One notebook of the revision home; inside a folder its title is one level below. */
+  function deckCard(d, nested) {
+    return html`
+        <section class="card rev-deck${nested ? ' in-folder' : ''}">
+          <div class="card-head">${nested ? html`<h3>${d.title}</h3>` : html`<h2>${d.title}</h2>`}<span class="badge">${t('revise.cards', { n: d.total })}</span></div>
+          <div class="rev-deck-stats">
+            <div><b>${d.due}</b><span>${t('revise.statDue')}</span></div>
+            <div><b>${d.new}</b><span>${t('revise.statNew')}</span></div>
+            <div><b>${d.mastered}</b><span>${t('revise.statMastered')}</span></div>
+          </div>
+          <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${d.total}" aria-valuenow="${d.mastered}" aria-label="${t('revise.masteredAria', { n: d.mastered, total: d.total })}"><span style="width:${d.total ? Math.round(d.mastered / d.total * 100) : 0}%"></span></div>
+          <p class="faint rev-hint">${t('revise.bySession')}</p>
+          <div class="rev-sessions">${d.sessions.map(se => html`<button class="chip-btn" data-session="${se}" data-deck="${d.id}">${se}</button>`)}</div>
+          <button class="btn btn-ghost btn-sm rev-deck-share" data-share-deck="${d.id}" data-title="${d.title}">${icon('users')}${t('deckshare.button')}</button>
+        </section>`;
+  }
+
   async function paintHome() {
     run = null;
     const id = ++paintId;
@@ -82,19 +100,12 @@ export default function reviseView({ container, query }) {
         </button>
       </section>
 
-      ${s.decks.map(d => html`
-        <section class="card rev-deck">
-          <div class="card-head"><h2>${d.title}</h2><span class="badge">${t('revise.cards', { n: d.total })}</span></div>
-          <div class="rev-deck-stats">
-            <div><b>${d.due}</b><span>${t('revise.statDue')}</span></div>
-            <div><b>${d.new}</b><span>${t('revise.statNew')}</span></div>
-            <div><b>${d.mastered}</b><span>${t('revise.statMastered')}</span></div>
-          </div>
-          <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${d.total}" aria-valuenow="${d.mastered}" aria-label="${t('revise.masteredAria', { n: d.mastered, total: d.total })}"><span style="width:${d.total ? Math.round(d.mastered / d.total * 100) : 0}%"></span></div>
-          <p class="faint rev-hint">${t('revise.bySession')}</p>
-          <div class="rev-sessions">${d.sessions.map(se => html`<button class="chip-btn" data-session="${se}" data-deck="${d.id}">${se}</button>`)}</div>
-          <button class="btn btn-ghost btn-sm rev-deck-share" data-share-deck="${d.id}" data-title="${d.title}">${icon('users')}${t('deckshare.button')}</button>
-        </section>`)}
+      ${byGroup(s.decks).map(g => (g.group
+        ? html`<section class="deck-folder" aria-label="${g.group}">
+            <header class="deck-folder-head">${icon('folder')}<h2>${g.group}</h2><small>${t('courses.folderCount', { n: g.decks.length })}</small></header>
+            ${g.decks.map(d => deckCard(d, true))}
+          </section>`
+        : deckCard(g.decks[0], false)))}
 
       <section class="card">
         <div class="card-head"><h2>${t('revise.reminderTitle')}</h2></div>

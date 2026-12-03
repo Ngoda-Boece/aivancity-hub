@@ -101,7 +101,7 @@ async function takeUnnotified(limit = 20) {
 async function summary(since) {
   const d1 = db();
   let rows;
-  if (d1) rows = (await d1.prepare('SELECT id, kind, rating, message, meta, created FROM feedback WHERE created >= ? ORDER BY created DESC LIMIT 500').bind(since).all()).results;
+  if (d1) rows = (await d1.prepare('SELECT id, kind, rating, message, meta, created, reply, replied, reply_seen FROM feedback WHERE created >= ? ORDER BY created DESC LIMIT 500').bind(since).all()).results;
   else rows = readFile().filter(r => r.created >= since).reverse();
   const ratings = rows.filter(r => r.kind === 'rating' && r.rating);
   const dist = [5, 4, 3, 2, 1].map(n => ({ stars: n, count: ratings.filter(r => r.rating === n).length }));
@@ -112,8 +112,76 @@ async function summary(since) {
     recent: rows.filter(r => r.message).slice(0, 12).map(r => ({
       id: r.id ?? null, kind: r.kind, rating: r.rating || null, message: r.message, created: r.created,
       photos: d1 ? photosOf(r) : (r.id ? nodeCount(r.id) : 0),
+      reply: r.reply || null, replied: r.replied || null, replySeen: Boolean(r.reply_seen),
     })),
   };
 }
 
-module.exports = { add, lastRatingAt, takeUnnotified, summary, addPhoto, photo, MAX_PHOTOS };
+/* ---------------------------------------------------------------- replies */
+
+const REPLY_MAX = 2000;
+
+/** Node.js fallback: rewrites the JSON lines file with one entry changed. */
+function updateFile(id, patch) {
+  const rows = readFile();
+  const row = rows.find(r => r.id === id);
+  if (!row) return null;
+  Object.assign(row, typeof patch === 'function' ? patch(row) : patch);
+  fs.writeFileSync(file(), rows.map(r => JSON.stringify(r)).join('\n') + '\n');
+  return row;
+}
+
+/** The team answers a message (not a rating). Returns false if the message does not exist. */
+async function reply(id, text, now = Date.now()) {
+  const d1 = db();
+  if (d1) {
+    const r = await d1.prepare("UPDATE feedback SET reply = ?, replied = ?, reply_notified = 0, reply_seen = 0 WHERE id = ? AND kind != 'rating'")
+      .bind(text, now, id).run();
+    return (r?.meta?.changes ?? 0) > 0;
+  }
+  const row = readFile().find(r => r.id === id);
+  if (!row || row.kind === 'rating') return false;
+  updateFile(id, { reply: text, replied: now, reply_notified: 0, reply_seen: 0 });
+  return true;
+}
+
+/** The student's own messages (not ratings), newest first, with the team's answer. */
+async function mine(email, limit = 20) {
+  const key = email.toLowerCase();
+  const d1 = db();
+  const rows = d1
+    ? (await d1.prepare("SELECT id, kind, message, created, reply, replied, reply_seen FROM feedback WHERE email = ? AND kind != 'rating' ORDER BY id DESC LIMIT ?").bind(key, limit).all()).results
+    : readFile().filter(r => r.email === key && r.kind !== 'rating').reverse().slice(0, limit);
+  return rows.map(r => ({
+    id: r.id, kind: r.kind, message: r.message, created: r.created,
+    reply: r.reply || null, replied: r.replied || null, unread: Boolean(r.reply) && !r.reply_seen,
+  }));
+}
+
+/** The student opened the answer. */
+async function markSeen(id, email) {
+  const key = email.toLowerCase();
+  const d1 = db();
+  if (d1) {
+    const r = await d1.prepare('UPDATE feedback SET reply_seen = 1 WHERE id = ? AND email = ? AND reply IS NOT NULL').bind(id, key).run();
+    return (r?.meta?.changes ?? 0) > 0;
+  }
+  const row = readFile().find(r => r.id === id);
+  if (!row || row.email !== key || !row.reply) return false;
+  updateFile(id, { reply_seen: 1 });
+  return true;
+}
+
+/** Cron: answers the students have not been told about yet; marks them as told. */
+async function takeUnnotifiedReplies(limit = 20) {
+  const d1 = db();
+  if (!d1) return [];
+  const { results } = await d1.prepare('SELECT id, email, reply FROM feedback WHERE reply IS NOT NULL AND reply_notified = 0 ORDER BY id LIMIT ?').bind(limit).all();
+  if (results.length) await d1.prepare(`UPDATE feedback SET reply_notified = 1 WHERE id IN (${results.map(() => '?').join(', ')})`).bind(...results.map(r => r.id)).run();
+  return results;
+}
+
+module.exports = {
+  add, lastRatingAt, takeUnnotified, summary, addPhoto, photo, MAX_PHOTOS,
+  reply, mine, markSeen, takeUnnotifiedReplies, REPLY_MAX,
+};

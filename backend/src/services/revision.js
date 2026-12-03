@@ -73,7 +73,7 @@ function summary(email, now = Date.now()) {
     const mastered = cards.filter(c => (p.cards[c.id]?.box || 0) >= 4).length;
     const sessions = [...new Set(cards.map(c => c.session).filter(Boolean))].sort();
     const fiches = Object.values(d.fiches || {}).map(({ session: s, title, date }) => ({ session: s, title, date })).sort((a, b) => a.session.localeCompare(b.session));
-    return { id, title: d.title || id, total: cards.length, due, new: fresh, mastered, sessions, fiches, importedAt: d.importedAt };
+    return { id, title: d.title || id, group: d.group || null, total: cards.length, due, new: fresh, mastered, sessions, fiches, importedAt: d.importedAt };
   });
   const answeredToday = Object.values(p.cards).filter(c => c.last && dayKey(c.last) === today).length;
   const time = p.time || {};
@@ -192,10 +192,11 @@ function reminderDue(email, hourInParis, now = Date.now()) {
   };
 }
 
-function importDeck(email, deckId, title, cards, fiches) {
+/** `group` (optional) is the folder the notebook is shown in, e.g. « Clinic IA » › « POLYMNIVOX (LSV) ». */
+function importDeck(email, deckId, title, cards, fiches, group) {
   const r = decksStore.get(key(email)) || { decks: {} };
   r.decks ||= {};
-  r.decks[deckId] = { title, importedAt: new Date().toISOString(), cards, ...(fiches ? { fiches } : {}) };
+  r.decks[deckId] = { title, ...(group ? { group } : {}), importedAt: new Date().toISOString(), cards, ...(fiches ? { fiches } : {}) };
   decksStore.set(key(email), r);
 }
 
@@ -210,7 +211,7 @@ const hasDeck = (email, deckId) => Boolean(decksOf(email)[deckId]);
 function fiche(email, deckId, sessionId) {
   const d = decksOf(email)[deckId];
   const f = d?.fiches?.[sessionId];
-  return f ? { deck: deckId, deckTitle: d.title || deckId, session: f.session, title: f.title, date: f.date || null, md: f.md } : null;
+  return f ? { deck: deckId, deckTitle: d.title || deckId, deckGroup: d.group || null, session: f.session, title: f.title, date: f.date || null, md: f.md } : null;
 }
 
 /** Keeps the « En bref » and « Notions clés » parts of a fiche (whole course overview). */

@@ -15,7 +15,9 @@ const dir = () => path.join(config.dataDir, 'docs');
 const indexFile = () => path.join(dir(), 'index.json');
 const readIndex = () => { try { return JSON.parse(fs.readFileSync(indexFile(), 'utf8')); } catch { return {}; } };
 const k = email => String(email).toLowerCase();
-const PUBLIC = ['id', 'deck', 'session', 'title', 'kind', 'size', 'updated'];
+// `source` is the path relative to the course folder on the student's PC (no user name, no drive):
+// « Cours » uses its folders to sort the student's own work into sub-sections.
+const PUBLIC = ['id', 'deck', 'session', 'title', 'kind', 'size', 'updated', 'source'];
 const pick = r => Object.fromEntries(PUBLIC.map(f => [f, r[f] ?? null]));
 
 async function list(email, deck) {

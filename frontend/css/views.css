@@ -1032,3 +1032,64 @@ html:has(dialog[open]) { overflow: hidden; }
 .subject-end small { font-size: var(--fs-xs); color: var(--muted); }
 .grade-pill.badge-accent { background: var(--accent-soft); color: var(--accent-ink); }
 @media (prefers-reduced-motion: reduce) { .semester > summary::before { transition: none; } }
+
+/* ---------- Dossiers de carnets (« Clinic IA › POLYMNIVOX (LSV) ») ---------- */
+.deck-folder { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; border: 1px dashed var(--line); border-radius: var(--radius); background: var(--bg-sunken); margin-bottom: 16px; }
+.deck-folder-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.deck-folder-head h2 { margin: 0; font-size: var(--fs-lg, 1.2rem); overflow-wrap: anywhere; }
+.deck-folder-head small { margin-left: auto; color: var(--muted); white-space: nowrap; }
+.deck-folder .in-folder { margin-bottom: 0; }
+.in-folder .card-head h3 { margin: 0; font-size: var(--fs-md, 1.05rem); overflow-wrap: anywhere; }
+
+/* ---------- Paramètres en sections repliables (retour du 01/12) ---------- */
+.settings-group { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); min-width: 0; }
+.settings-group > summary { list-style: none; display: flex; align-items: center; gap: 14px; padding: 16px var(--sp-5); cursor: pointer; min-height: 64px; border-radius: inherit; }
+.settings-group > summary::-webkit-details-marker { display: none; }
+.settings-group > summary:hover .settings-group-text b { color: var(--accent); }
+.settings-group > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.settings-group > summary .tile-icon { flex: none; }
+.settings-group-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.settings-group-text b { font-size: var(--fs-md, 1rem); transition: color var(--dur); }
+.settings-group-text small { color: var(--muted); font-size: var(--fs-sm); }
+.settings-group > summary > svg[stroke="currentColor"] { width: 18px; height: 18px; flex: none; color: var(--muted); transition: transform .2s; }
+.settings-group[open] > summary > svg[stroke="currentColor"] { transform: rotate(90deg); }
+.settings-group-body { display: flex; flex-direction: column; padding: 0 var(--sp-5) var(--sp-5); }
+/* Inside a section, the former cards become plain blocks separated by a line. */
+.settings-group-body .card { background: none; border: 0; border-radius: 0; padding: 18px 0 0; box-shadow: none; }
+.settings-group-body > .card:first-child, .settings-group-body > :first-child > .card:first-child { padding-top: 4px; }
+.settings-group-body .card + .card, .settings-group-body > * + .card, .settings-group-body > div > .card + .card { border-top: 1px solid var(--line); margin-top: 18px; }
+@media (prefers-reduced-motion: reduce) { .settings-group > summary > svg { transition: none; } }
+
+/* Mes messages et réponses de l'équipe */
+.my-msgs { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.my-msgs > li { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 10px; }
+.my-msgs > li.is-unread { border-color: var(--accent); }
+.my-msg { display: flex; gap: 10px; align-items: flex-start; }
+.my-msg > svg[stroke="currentColor"] { width: 18px; height: 18px; flex: none; color: var(--muted); margin-top: 2px; }
+.my-msg small, .my-reply small { color: var(--muted); font-size: var(--fs-xs); }
+.my-msgs p { margin: 2px 0 0; font-size: var(--fs-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.my-reply { background: var(--accent-soft); border-radius: var(--radius-sm); padding: 10px 12px; }
+.my-wait { font-size: var(--fs-xs); margin: 0; }
+
+/* Tableau de bord : répondre à un message */
+.fb-reply { display: grid; gap: 6px; margin-top: 8px; }
+.fb-reply small { color: var(--muted); font-size: var(--fs-xs); display: block; }
+.fb-reply-sent { background: var(--accent-soft); border-radius: var(--radius-sm); padding: 8px 10px; margin: 0; font-size: var(--fs-sm); white-space: pre-wrap; }
+.fb-reply .btn { justify-self: start; }
+.fb-list:has(.fb-reply) { max-height: 640px; }
+
+/* « Autres documents » : one folded menu, one sub-menu per PC folder (« Mes travaux › Lumina AI »). */
+.other-docs, .doc-folder { min-width: 0; }
+.other-docs { margin-top: 18px; border-top: 1px solid var(--line, rgba(127,127,127,.2)); padding-top: 6px; }
+.other-docs summary, .doc-folder summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; min-height: 44px; padding: 4px 0; }
+.other-docs summary::-webkit-details-marker, .doc-folder summary::-webkit-details-marker { display: none; }
+.other-docs summary::after, .doc-folder summary::after { content: '▸'; margin-left: auto; color: var(--muted); transition: transform .2s; }
+.other-docs[open] > summary::after, .doc-folder[open] > summary::after { transform: rotate(90deg); }
+.other-docs summary svg, .doc-folder summary svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.other-docs > summary { font-size: var(--fs-sm); }
+.doc-folder { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--line, rgba(127,127,127,.2)); }
+.doc-folder > summary { font-size: var(--fs-sm); }
+.doc-folder > summary span:first-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-folder .faint { margin: 2px 0 6px; font-size: var(--fs-xs, .8rem); }
+.doc-folder .doc-chips { margin-top: 4px; margin-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) { .other-docs summary::after, .doc-folder summary::after { transition: none; } }

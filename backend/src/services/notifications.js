@@ -254,9 +254,21 @@ async function announceFeedback() {
   return sent;
 }
 
+/** Cron: tells each student that the team answered his message. */
+async function announceReplies() {
+  const items = await require('./feedback').takeUnnotifiedReplies();
+  let sent = 0;
+  for (const it of items) {
+    const message = { title: 'L’équipe du Hub t’a répondu', body: String(it.reply).slice(0, 140), tag: `hub-reply-${it.id}`, url: '/#/settings#mes-messages' };
+    sent += (await notifyUser(it.email, message, { urgency: 'normal', ttl: 3 * 24 * 3600, topic: 'hub-reply' })).sent;
+  }
+  return sent;
+}
+
 async function runNotifications(now = Date.now()) {
   if (!config.vapid.publicKey || !config.vapid.privateKey) return { users: 0, sent: 0 };
   let total = await announceFeedback().catch(err => { console.warn('[feedback] announce:', err.message); return 0; });
+  total += await announceReplies().catch(err => { console.warn('[feedback] replies:', err.message); return 0; });
   const users = Object.keys(pushStore.data.users);
   for (const email of users) {
     const r = record(email);
