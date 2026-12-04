@@ -4,7 +4,7 @@
 //     npm run sync:docs -- --email prenom.nom@aivancity.education --deck mlops --dir "C:\...\MLops\_Blackboard"
 //   Ensuite, tout ce qui est enregistré d'un coup :
 //     npm run sync:docs
-//   Options : --local (D1/KV locaux de wrangler dev) · --data-dir <dossier> (serveur Node local) · --dry (rien n'est envoyé)
+//   Options : --sans-travaux (n'envoie pas le dossier « Mes travaux », pour un camarade) · --local (D1/KV locaux de wrangler dev) · --data-dir <dossier> (serveur Node local) · --dry (rien n'est envoyé)
 //             --forget <carnet> (retire un cours de la liste) · --task (affiche la commande du Planificateur de tâches)
 //
 // Seuls les fichiers nouveaux ou modifiés sont envoyés (empreinte SHA-256). Un fichier supprimé du dossier
@@ -52,7 +52,7 @@ if (arg('dir')) {
     console.error(fs.existsSync(dir) ? '' : `Dossier introuvable : ${dir}`);
     process.exit(1);
   }
-  jobs = [{ email, deck, dir }];
+  jobs = [{ email, deck, dir, ...(arg('sans-travaux') ? { perso: false } : {}) }];
 } else {
   jobs = config.courses;
   if (!jobs.length) { console.error('Aucun cours enregistré : lance d’abord la commande avec --email, --deck et --dir.'); process.exit(1); }
@@ -89,13 +89,14 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-docs-'));
 let failed = false;
 try {
   for (const job of jobs) {
-    const { email, deck, dir } = job;
+    const { email, deck, dir, perso } = job;
     console.log(`\n${deck} ← ${dir}`);
     if (!fs.existsSync(dir)) { console.error('  dossier introuvable, ignoré'); failed = true; continue; }
     const office = soffice();
     const files = [];
     for (const p of walk(dir)) {
       const rel = path.relative(dir, p);
+      if (perso === false && MINE.test(rel)) continue; // a classmate gets the course, not the student's own work
       let pdf = p;
       // A Word/PowerPoint file already exported to PDF next to it: send the PDF only.
       if (!/\.pdf$/i.test(p) && fs.existsSync(p.replace(/\.[^.]+$/, '.pdf'))) continue;
@@ -103,7 +104,9 @@ try {
         if (!office) { console.log(`  ignoré (LibreOffice absent pour convertir) : ${rel}`); continue; }
         const out = path.join(tmp, crypto.createHash('sha1').update(rel).digest('hex'));
         fs.mkdirSync(out, { recursive: true });
-        spawnSync(office, ['--headless', '--convert-to', 'pdf', '--outdir', out, p], { stdio: 'ignore' });
+        // Own LibreOffice profile: an instance already open on the PC would otherwise swallow the conversion.
+        const profile = `file:///${path.join(tmp, 'lo-profile').replace(/\\/g, '/')}`;
+        spawnSync(office, [`-env:UserInstallation=${profile}`, '--headless', '--convert-to', 'pdf', '--outdir', out, p], { stdio: 'ignore' });
         pdf = path.join(out, `${path.basename(p).replace(/\.[^.]+$/, '')}.pdf`);
         if (!fs.existsSync(pdf)) { console.log(`  conversion impossible : ${rel}`); continue; }
       }
@@ -169,7 +172,7 @@ ON CONFLICT(email, id) DO UPDATE SET deck = excluded.deck, session = excluded.se
       }
     }
     if (arg('dir') && !dataDir && target === '--remote') {
-      config.courses = [...config.courses.filter(c => !(c.deck === deck && c.email === email)), { email, deck, dir }];
+      config.courses = [...config.courses.filter(c => !(c.deck === deck && c.email === email)), { email, deck, dir, ...(perso === false ? { perso } : {}) }];
       writeConfig(config);
       console.log(`  enregistré : la prochaine fois, « npm run sync:docs » suffit (liste dans ${CONFIG})`);
     }
