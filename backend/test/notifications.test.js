@@ -104,3 +104,29 @@ test('timetable: a course ending or a new day entering the window is not a chang
   // A coming course is removed → alert.
   assert.equal(planChange(moved.plan, [far], Date.parse('2026-12-01T11:10:00Z')).changed, true);
 });
+
+test('task reminders: chosen days before the due date, from 9:00 Paris, once', async () => {
+  const { store } = require('../src/services/store');
+  const { setPrefs } = require('../src/services/notifications');
+  const who = 'lea.martin@aivancity.education';
+  store.set(who, { todos: [
+    { id: 'task-rapport-1', title: 'Rapport de stage', due: '2026-12-10', done: false },
+    { id: 'task-fini-0001', title: 'Déjà fait', due: '2026-12-10', done: true },
+    { id: 'task-sansdate1', title: 'Sans date', due: null, done: false },
+  ] });
+  const r = { subs: [{}], prefs: { courseBefore: 0, morning: false, deadlines: false, changes: false, edusign: false, todoDays: [3, 1] }, sent: {} };
+  assert.equal((await planFor(who, r, Date.parse('2026-12-07T06:30:00Z'))).filter(n => n.key.startsWith('t:')).length, 0, 'not before 9:00');
+  const j3 = (await planFor(who, r, Date.parse('2026-12-07T08:10:00Z'))).filter(n => n.key.startsWith('t:')); // 09:10 Paris
+  assert.equal(j3.length, 1, 'only the open task with a date');
+  assert.equal(j3[0].message.title, 'Dans 3 jours : Rapport de stage');
+  r.sent[j3[0].key] = Date.now();
+  assert.equal((await planFor(who, r, Date.parse('2026-12-07T10:00:00Z'))).filter(n => n.key.startsWith('t:')).length, 0, 'not twice');
+  assert.equal((await planFor(who, r, Date.parse('2026-12-08T08:10:00Z'))).filter(n => n.key.startsWith('t:')).length, 0, '2 days before not chosen');
+  const j1 = (await planFor(who, r, Date.parse('2026-12-09T08:10:00Z'))).filter(n => n.key.startsWith('t:'));
+  assert.equal(j1[0].message.title, 'Demain : Rapport de stage');
+  const none = { ...r, prefs: { ...r.prefs, todoDays: [] }, sent: {} };
+  assert.equal((await planFor(who, none, Date.parse('2026-12-09T08:10:00Z'))).filter(n => n.key.startsWith('t:')).length, 0, 'turned off');
+  // Settings: only allowed values are kept; an old client without todoDays keeps the choice.
+  assert.deepEqual(setPrefs(who, { courseBefore: 15, todoDays: [0, 3, 99, '7'] }).todoDays, [7, 3, 0]);
+  assert.deepEqual(setPrefs(who, { courseBefore: 15 }).todoDays, [7, 3, 0]);
+});

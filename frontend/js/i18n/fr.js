@@ -39,6 +39,24 @@ export default {
     noMethod: 'Aucune méthode de connexion n’est activée. Contacte l’administrateur du Hub.',
     footer: '© Aivancity Hub · projet étudiant, non officiel.',
   },
+  password: {
+    forgotLink: 'Mot de passe oublié ?',
+    forgotTitle: 'Mot de passe oublié',
+    forgotLede: 'Indique ton e-mail école. Si un compte Hub existe pour cette adresse, tu reçois un lien pour choisir un nouveau mot de passe.',
+    send: 'Recevoir le lien',
+    sentTitle: 'Regarde ta boîte mail',
+    sent: ({ email }) => `Si un compte Hub existe pour ${email}, un e-mail vient de partir. Le lien marche une seule fois, pendant 30 minutes.`,
+    sentHint: 'Rien reçu après quelques minutes ? Regarde dans les courriers indésirables, puis redemande un lien.',
+    again: 'Redemander un lien', back: 'Retour à la connexion',
+    unavailable: 'L’envoi d’e-mails n’est pas encore activé sur le Hub. Écris à l’administrateur pour retrouver ton compte.',
+    resetTitle: 'Nouveau mot de passe',
+    resetLede: 'Choisis un mot de passe propre au Hub. Tes sessions ouvertes sur tes autres appareils seront déconnectées.',
+    next: 'Nouveau mot de passe', confirm: 'Confirme le mot de passe', rule: '8 caractères minimum.',
+    mismatch: 'Les deux mots de passe ne sont pas identiques.',
+    save: 'Enregistrer le mot de passe',
+    done: 'Mot de passe changé. Connecte-toi avec le nouveau.',
+    expired: 'Ce lien a expiré ou a déjà servi.', newLink: 'Demander un nouveau lien',
+  },
   home: {
     // Short greeting chosen by day and hour (validated 30/11: a short phrase, first name, a little teasing).
     greets: {
@@ -345,7 +363,7 @@ export default {
     syncNow: 'Synchroniser maintenant', syncStarted: 'Synchronisation lancée : valide la connexion dans la fenêtre si besoin.', syncDone: 'Données synchronisées.',
     syncStatus: { idle: 'Jamais lancée', running: 'En cours…', done: 'À jour', failed: 'Échec', empty: 'Aucune donnée' },
     services: 'Services connectés', servicesLede: 'Ce que l’administrateur du Hub a activé sur ce serveur.', on: 'Actif', off: 'Inactif',
-    notif: 'Notifications', notifLede: 'Un rappel avant chaque cours (à l’heure que tu choisis), le résumé du matin à 7 h, la veille et 3 h avant une échéance, les changements de planning et le rappel de révision. À activer sur chaque appareil.',
+    notif: 'Notifications', notifLede: 'Un rappel avant chaque cours (à l’heure que tu choisis), le résumé du matin à 7 h, la veille et 3 h avant une échéance, les changements de planning, le rappel de révision et les rappels de tes tâches. À activer sur chaque appareil.',
     prefsLede: 'Ces réglages valent pour cet appareil.', dataLede: 'Ce que ce navigateur garde en mémoire. Ton compte, tes tâches et tes révisions restent sur le serveur.',
     notifEnable: 'Activer sur cet appareil', notifDisable: 'Désactiver sur cet appareil', notifTest: 'Envoyer un test',
     notifOn: 'Activées sur cet appareil', notifOff: 'Désactivées sur cet appareil', notifTestSent: 'Notification envoyée.',
@@ -354,6 +372,7 @@ export default {
     notifIos: 'Sur iPhone : touche Partager → « Sur l’écran d’accueil », ouvre le Hub depuis l’icône, puis active les notifications ici (iOS 16.4 ou plus).',
     notifServerOff: 'Les notifications ne sont pas configurées sur ce serveur.',
     notifBefore: 'Rappel avant un cours', notifMinutes: ({ n }) => (n ? `${n} min avant` : 'Jamais'),
+    notifTodos: 'Rappels de mes tâches', notifTodosHint: 'Pour les tâches avec une date, à partir de 9 h. Coche autant de rappels que tu veux.', notifTodoDay: ({ n }) => (n === 0 ? 'Le jour même' : n === 1 ? 'La veille' : `${n} jours avant`),
     notifMorning: 'Résumé du matin (7 h)', notifDeadlines: 'Échéances (la veille et 3 h avant)', notifChanges: 'Changement d’emploi du temps', notifEdusign: 'Rappel « Signe ta présence » au début de chaque cours',
     notifDevices: ({ n }) => `${n} appareil${s(n)} abonné${s(n)}`, notifSaved: 'Préférences enregistrées.',
     install: 'Application', installLede: 'Installe le Hub sur l’écran d’accueil : il s’ouvre comme une app, même hors connexion.',
@@ -448,6 +467,7 @@ export default {
   whatsnew: {
     title: 'Quoi de neuf', lede: 'Depuis ta dernière visite :', ok: 'C’est noté', cta: 'Voir mes notes', ctaHref: '#/studies',
     items: [
+      { since: '2026-12-06-rappels-taches', icon: 'bell', title: 'Rappels pour tes tâches', body: 'Une tâche avec une date t’envoie maintenant une notification avant l’échéance : 3 jours avant et la veille, ou ce que tu choisis dans Paramètres › Notifications (7 jours, 3 jours, 2 jours, la veille, le jour même). Merci pour l’idée !' },
       { since: '2026-12-03-tri-docs', icon: 'folder', title: 'Documents mieux rangés', body: 'Dans Cours, chaque séance montre le support puis son TP. Les autres documents sont dans un menu replié, avec un sous-menu par dossier, et tes propres travaux à part dans « Mes travaux ».' },
       { since: '2026-12-03-retours', icon: 'mail', title: 'L’équipe te répond', body: 'Quand tu écris à l’équipe, la réponse arrive dans le Hub avec une notification. Retrouve tous tes messages dans Paramètres › Aide et avis.' },
       { since: '2026-12-03-retours', icon: 'settings', title: 'Paramètres plus courts', body: 'Les réglages sont rangés en sections qui s’ouvrent d’un geste : Compte, Agenda, Notifications…' },

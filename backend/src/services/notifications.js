@@ -8,6 +8,7 @@ const { sendPush } = require('./webpush');
 const { getSchedule } = require('./schedule');
 const { academicsFor } = require('./academics');
 const revision = require('./revision');
+const { store } = require('./store');
 
 /**
  * Push subscriptions and notification settings, keyed by school e-mail:
@@ -15,7 +16,10 @@ const revision = require('./revision');
  */
 const pushStore = new JsonStore(path.join(config.dataDir, 'push.json'), 'push');
 
-const DEFAULT_PREFS = { courseBefore: 15, morning: true, deadlines: true, changes: true, edusign: true };
+// todoDays: days before a task's due date when a reminder is sent (0 = the day itself).
+const TODO_DAYS = [7, 3, 2, 1, 0];
+const DEFAULT_PREFS = { courseBefore: 15, morning: true, deadlines: true, changes: true, edusign: true, todoDays: [3, 1] };
+const TODO_HOUR = 9; // reminders go out from 9:00 (Paris), never at night
 const MAX_SUBS = 5;
 const TZ = 'Europe/Paris';
 const MIN = 60 * 1000;
@@ -71,6 +75,9 @@ function setPrefs(email, prefs) {
     deadlines: Boolean(prefs.deadlines),
     changes: Boolean(prefs.changes),
     edusign: prefs.edusign === undefined ? r.prefs.edusign !== false : Boolean(prefs.edusign),
+    todoDays: Array.isArray(prefs.todoDays)
+      ? TODO_DAYS.filter(n => prefs.todoDays.map(Number).includes(n))
+      : r.prefs.todoDays,
   };
   save(email, r);
   return r.prefs;
@@ -214,6 +221,27 @@ async function planFor(email, r, now) {
     }
   }
 
+  // 3b. Personal tasks (« Mes tâches ») with a due date: N days before, as the student chose
+  //     in Settings (default 3 days and the day before). Sent from 9:00 to 21:00 Paris, once.
+  const todoDays = Array.isArray(prefs.todoDays) ? prefs.todoDays : DEFAULT_PREFS.todoDays;
+  if (todoDays.length && p.hour >= TODO_HOUR && p.hour < 21) {
+    const dayMs = d => Date.parse(`${d}T00:00:00Z`);
+    const open = (store.get(email)?.todos || []).filter(x => !x.done && typeof x.due === 'string' && /^\d{4}-\d{2}-\d{2}/.test(x.due));
+    let count = 0;
+    for (const x of open) {
+      const left = Math.round((dayMs(x.due.slice(0, 10)) - dayMs(p.day)) / (24 * HOUR));
+      if (!todoDays.includes(left)) continue;
+      const key = `t:${x.id}:${x.due.slice(0, 10)}:${left}`;
+      if (sent[key] || count >= 5) continue;
+      count++;
+      out.push({ key, message: {
+        title: `${left === 0 ? 'Aujourd’hui' : left === 1 ? 'Demain' : `Dans ${left} jours`} : ${x.title}`,
+        body: left === 0 ? 'Cette tâche est à faire aujourd’hui.' : `À faire pour le ${new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(dayMs(x.due.slice(0, 10))))}.`,
+        tag: `todo-${x.id}`, url: '/#/',
+      } });
+    }
+  }
+
   // 4. Daily revision reminder, at the hour the student chose, only if cards are waiting
   //    and today's session is not done yet (set in « Réviser »).
   const rev = revision.reminderDue(email, p.hour, now);
@@ -286,4 +314,4 @@ async function runNotifications(now = Date.now()) {
   return { users: users.length, sent: total };
 }
 
-module.exports = { pushStore, publicState, subscribe, unsubscribe, setPrefs, notifyUser, runNotifications, planFor, planChange, DEFAULT_PREFS };
+module.exports = { pushStore, publicState, subscribe, unsubscribe, setPrefs, notifyUser, runNotifications, planFor, planChange, DEFAULT_PREFS, TODO_DAYS };

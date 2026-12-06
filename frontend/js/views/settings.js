@@ -371,6 +371,13 @@ export default function settingsView({ container, anchor }) {
           <div><b>${t(`settings.notif${k[0].toUpperCase()}${k.slice(1)}`)}</b></div>
           <input type="checkbox" name="${k}" ${p[k] !== false && (p[k] || k === 'edusign') ? 'checked' : ''} style="width:24px;height:24px;flex-shrink:0">
         </label>`)}
+        <fieldset class="setting-row todo-days" style="border:0;border-top:1px solid var(--line);margin:0;padding-left:0;padding-right:0">
+          <legend style="padding:0;float:left;width:100%;margin-bottom:8px"><b>${t('settings.notifTodos')}</b><span class="faint" style="display:block;font-size:var(--fs-xs)">${t('settings.notifTodosHint')}</span></legend>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            ${[7, 3, 2, 1, 0].map(n => html`<label class="chip" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line);border-radius:999px">
+              <input type="checkbox" name="todoDays" value="${n}" ${(p.todoDays || [3, 1]).includes(n) ? 'checked' : ''}>${t('settings.notifTodoDay', { n })}</label>`)}
+          </div>
+        </fieldset>
       </form>
       <p class="faint" style="font-size:var(--fs-xs);margin-top:8px">${t('settings.notifDevices', { n: push.devices.length })}${push.devices.length ? ` : ${push.devices.map(d => d.label || '?').join(', ')}` : ''}</p>`);
   }
@@ -404,6 +411,7 @@ export default function settingsView({ container, anchor }) {
     try {
       await api.put('/push/prefs', {
         courseBefore: Number(f.courseBefore.value), morning: f.morning.checked, deadlines: f.deadlines.checked, changes: f.changes.checked, edusign: f.edusign.checked,
+        todoDays: [...f.querySelectorAll('input[name=todoDays]:checked')].map(i => Number(i.value)),
       });
       toast(t('settings.notifSaved'), { type: 'ok' });
     } catch (err) { toastError(err); }
