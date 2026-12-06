@@ -49,6 +49,11 @@ function createApp() {
   api.use(notFound);
   app.use('/api', api);
 
+  // RFC 9116: where to report a vulnerability (served by the Worker too, see run_worker_first).
+  app.get('/.well-known/security.txt', (_req, res) => {
+    res.type('text/plain; charset=utf-8').set('Cache-Control', 'public, max-age=86400').send(securityTxt());
+  });
+
   if (FRONTEND) app.use(express.static(FRONTEND, {
     index: 'index.html',
     setHeaders(res, file) {
@@ -60,6 +65,20 @@ function createApp() {
 
   app.use(errorHandler);
   return app;
+}
+
+const REPO = 'https://github.com/Ngoda-Boece/aivancity-hub';
+/** security.txt (RFC 9116), valid one year from the moment it is served. */
+function securityTxt(now = new Date()) {
+  const expires = new Date(now.getTime() + 365 * 24 * 3600 * 1000).toISOString();
+  const lines = [
+    `Contact: ${REPO}/security/advisories/new`,
+    `Expires: ${expires}`,
+    `Policy: ${REPO}/blob/main/SECURITY.md`,
+    'Preferred-Languages: fr, en',
+  ];
+  if (config.publicUrl) lines.push(`Canonical: ${config.publicUrl.replace(/\/+$/, '')}/.well-known/security.txt`);
+  return `${lines.join('\n')}\n`;
 }
 
 module.exports = { createApp };

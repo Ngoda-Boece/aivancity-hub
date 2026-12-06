@@ -1,5 +1,6 @@
 'use strict';
 
+const config = require('../config');
 const { HttpError } = require('../lib/http');
 
 const CSP = [
@@ -10,7 +11,7 @@ const CSP = [
   "img-src 'self' data:",
   "connect-src 'self'",
   "frame-ancestors 'none'",
-  "base-uri 'self'",
+  "base-uri 'none'",
   "form-action 'self' https://login.microsoftonline.com",
   "object-src 'none'",
 ].join('; ');
@@ -23,7 +24,8 @@ function securityHeaders(req, res, next) {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   next();
 }
 
@@ -50,10 +52,24 @@ function parseCookies(req, _res, next) {
  */
 function csrfGuard(req, _res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-  if (req.get('X-Requested-With') !== 'aivancity-hub') {
+  if (req.get('X-Requested-With') !== 'aivancity-hub' || !sameOrigin(req)) {
     return next(new HttpError(403, 'csrf', 'Requête refusée.'));
   }
   next();
+}
+
+/**
+ * Second CSRF layer: a browser always sends Origin on a cross-site POST/PUT/DELETE,
+ * and a page cannot forge it. Absent Origin (curl, server scripts) is allowed:
+ * those clients carry no victim's cookie. "null" (sandboxed frames, file://) is refused.
+ */
+function sameOrigin(req) {
+  const origin = req.get('Origin');
+  if (origin === undefined) return true;
+  const host = req.get('Host');
+  const allowed = new Set([`https://${host}`, `http://${host}`]);
+  if (config.publicUrl) allowed.add(new URL(config.publicUrl).origin);
+  return allowed.has(origin);
 }
 
 module.exports = { securityHeaders, parseCookies, csrfGuard };

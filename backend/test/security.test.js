@@ -74,11 +74,11 @@ test('F-001: a new account needs a valid invitation code', async () => {
   assert.equal(cfg.signup, 'invite');
 
   let r = await call('POST', '/auth/login', { email: 'jean.dupont@aivancity.education', password: PW });
-  assert.equal(r.status, 403);
-  assert.equal((await r.json()).error.code, 'invite_required');
+  assert.equal(r.status, 401);
+  assert.equal((await r.json()).error.code, 'bad_credentials');
 
   r = await call('POST', '/auth/login', { email: 'jean.dupont@aivancity.education', password: PW, invite: 'HUB-FAUX' });
-  assert.equal(r.status, 403);
+  assert.equal(r.status, 401);
 
   r = await call('POST', '/auth/login', { email: 'jean.dupont@aivancity.education', password: PW, invite: INVITE });
   assert.equal(r.status, 200);
@@ -89,6 +89,33 @@ test('F-001: a new account needs a valid invitation code', async () => {
   assert.equal(r.status, 200);
   r = await call('POST', '/auth/login', { email: 'jean.dupont@aivancity.education', password: 'autre mot de passe', invite: INVITE });
   assert.equal(r.status, 401);
+});
+
+test('login does not reveal whether an address has an account', async () => {
+  const answer = async body => { const r = await call('POST', '/auth/login', body); return [r.status, await r.json()]; };
+  // jean.dupont exists (previous test); marc.inconnu does not.
+  for (const invite of [undefined, 'HUB-FAUX']) {
+    const known = await answer({ email: 'jean.dupont@aivancity.education', password: 'pas le bon 123', invite });
+    const unknown = await answer({ email: 'marc.inconnu@aivancity.education', password: 'pas le bon 123', invite });
+    assert.deepEqual(unknown, known, `same status and body (invite: ${invite})`);
+    assert.equal(known[0], 401);
+  }
+});
+
+test('CSRF: a cross-site Origin is refused on writes, same origin and no Origin are accepted', async () => {
+  const post = origin => fetch(base + '/auth/logout', { method: 'POST', headers: { ...H, ...(origin ? { Origin: origin } : {}) }, body: '{}' });
+  assert.equal((await post('https://evil.example')).status, 403);
+  assert.equal((await post('null')).status, 403);
+  assert.equal((await post(new URL(base).origin)).status, 200);
+  assert.equal((await post()).status, 200);
+});
+
+test('security.txt is served (RFC 9116)', async () => {
+  const r = await fetch(new URL('/.well-known/security.txt', base));
+  assert.equal(r.status, 200);
+  const txt = await r.text();
+  assert.match(txt, /^Contact: https:\/\/github\.com\/.+\/security\/advisories\/new$/m);
+  assert.ok(new Date(/^Expires: (.+)$/m.exec(txt)[1]) > new Date(Date.now() + 300 * 24 * 3600 * 1000));
 });
 
 test('F-005: a session cookie stops working after logout', async () => {

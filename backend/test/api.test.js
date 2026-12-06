@@ -124,6 +124,63 @@ test('password change: needs the current password, signs out other sessions', as
   assert.equal((await call('POST', '/auth/login', { email: 'marie.dupont@aivancity.education', password: PW })).status, 401);
 });
 
+test('forgot password: same answer for any address, single-use 30-min link, clears the lockout', async () => {
+  const { outbox } = require('../src/services/mail');
+  const resets = require('../src/services/resets');
+  // The password change of the previous test was announced to the student.
+  assert.ok(outbox.some(m => m.to === 'marie.dupont@aivancity.education' && /modifié/.test(m.subject)));
+  assert.equal((await (await call('GET', '/auth/config')).json()).passwordReset, true);
+
+  const saved = cookie; cookie = '';
+  const email = 'paul.martin@aivancity.education'; // locked by the lockout test
+  const linkOf = m => /#\/password\?t=([\w-]{43})/.exec(m.text)?.[1];
+
+  // Unknown address: same answer, no e-mail. Bad address: 400.
+  const before = outbox.length;
+  const unknown = await call('POST', '/auth/forgot', { email: 'personne.inconnue@aivancity.education' });
+  assert.equal(unknown.status, 200);
+  assert.deepEqual(await unknown.json(), { ok: true });
+  assert.equal(outbox.length, before);
+  assert.equal((await call('POST', '/auth/forgot', { email: 'a@gmail.com' })).status, 400);
+
+  const t0 = Date.now();
+  const known = await call('POST', '/auth/forgot', { email: email.toUpperCase() });
+  assert.equal(known.status, 200);
+  assert.deepEqual(await known.json(), { ok: true });
+  assert.ok(Date.now() - t0 >= 1400, 'answers are padded to the same minimum time');
+  await require('../src/lib/background').drain(); // the e-mail leaves after the answer
+  const first = linkOf(outbox.at(-1));
+  assert.equal(outbox.at(-1).to, email);
+  assert.ok(first, 'the e-mail carries a link with the token in the URL fragment');
+
+  assert.equal((await call('POST', '/auth/reset', { token: 'x'.repeat(43), password: 'nouveau mdp paul' })).status, 400);
+  assert.equal((await call('POST', '/auth/reset', { token: first, password: 'court' })).status, 400);
+
+  // A new request replaces the previous link.
+  await call('POST', '/auth/forgot', { email });
+  await require('../src/lib/background').drain();
+  const second = linkOf(outbox.at(-1));
+  assert.notEqual(second, first);
+  assert.equal((await call('POST', '/auth/reset', { token: first, password: 'nouveau mdp paul' })).status, 400);
+
+  const ok = await call('POST', '/auth/reset', { token: second, password: 'nouveau mdp paul' });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('set-cookie'), null, 'no automatic sign-in');
+  assert.ok(outbox.at(-1).to === email && /modifié/.test(outbox.at(-1).subject), 'the student is told');
+  assert.equal((await call('POST', '/auth/reset', { token: second, password: 'encore un autre' })).status, 400, 'single use');
+
+  // Lockout cleared, new password works, old one no longer.
+  assert.equal((await call('POST', '/auth/login', { email, password: PW })).status, 401);
+  assert.equal((await call('POST', '/auth/login', { email, password: 'nouveau mdp paul' })).status, 200);
+
+  // Links expire after 30 minutes; only the hash is kept.
+  const tok = await resets.create('lea.roux@aivancity.education', 1);
+  assert.ok(await resets.find(tok));
+  assert.equal(await resets.find(tok, Date.now() + 31 * 60 * 1000), null);
+  assert.notEqual(resets.sha256(tok), tok);
+  cookie = saved;
+});
+
 test('a non-session JWT signed with the same secret is not accepted as a session', async () => {
   const jwt = require('jsonwebtoken');
   const forged = jwt.sign({ state: 'x', verifier: 'y' }, process.env.JWT_SECRET, { expiresIn: 600 });

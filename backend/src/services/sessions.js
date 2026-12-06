@@ -6,7 +6,11 @@ const path = require('path');
 const config = require('../config');
 const { JsonStore } = require('./store');
 
-const COOKIE = 'ah_session';
+// Production: the `__Host-` prefix makes the browser refuse the cookie unless it is Secure, Path=/
+// and without Domain, so no sub-domain or plain-HTTP page can plant or overwrite it.
+// Local HTTP development keeps the plain name (a __Host- cookie needs HTTPS).
+const LEGACY = 'ah_session';
+const COOKIE = config.isProd ? '__Host-ah_session' : LEGACY;
 const TTL_MS = config.sessionTtlHours * 3600 * 1000;
 
 /**
@@ -41,19 +45,26 @@ function createSession(res, user, extra = {}) {
     expiresIn: Math.floor(TTL_MS / 1000),
   });
   volatile.set(sid, { ...extra, expires: Date.now() + TTL_MS });
-  res.cookie(COOKIE, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: config.isProd,
-    maxAge: TTL_MS,
-    path: '/',
-  });
+  res.cookie(COOKIE, token, cookieOptions(TTL_MS));
   return sid;
+}
+
+function cookieOptions(maxAge) {
+  return { httpOnly: true, sameSite: 'lax', secure: config.isProd, maxAge, path: '/' };
+}
+
+/** Sessions opened before the `__Host-` rename: same token moved to the new cookie, old one cleared. */
+function upgradeCookie(res, session) {
+  if (!session?.legacy) return;
+  const left = session.exp * 1000 - Date.now();
+  if (left > 0) res.cookie(COOKIE, session.token, cookieOptions(left));
+  res.clearCookie(LEGACY, { path: '/' });
 }
 
 function readSession(req) {
   sweep();
-  const token = req.cookies?.[COOKIE];
+  const legacy = !req.cookies?.[COOKIE] && COOKIE !== LEGACY && Boolean(req.cookies?.[LEGACY]);
+  const token = legacy ? req.cookies[LEGACY] : req.cookies?.[COOKIE];
   if (!token) return null;
   try {
     const payload = jwt.verify(token, config.jwtSecret);
@@ -61,6 +72,9 @@ function readSession(req) {
     if (payload.sid && revoked.get(payload.sid)) return null;
     return {
       sid: payload.sid,
+      exp: payload.exp,
+      legacy,
+      token,
       passwordVersion: payload.pv ?? null,
       user: { email: payload.email, name: payload.name, provider: payload.provider },
       state: volatile.get(payload.sid) || null,
@@ -86,6 +100,7 @@ function destroySession(req, res) {
     revoked.set(s.sid, { exp: Date.now() + TTL_MS });
   }
   res.clearCookie(COOKIE, { path: '/' });
+  if (COOKIE !== LEGACY) res.clearCookie(LEGACY, { path: '/' });
 }
 
-module.exports = { createSession, readSession, sessionState, destroySession, COOKIE };
+module.exports = { createSession, readSession, sessionState, destroySession, upgradeCookie, COOKIE, LEGACY };

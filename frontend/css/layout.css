@@ -212,3 +212,8 @@
   .auth-top .segmented button { color: rgba(255, 255, 255, 0.75); }
   .auth-top .segmented button[aria-pressed="true"] { background: #fff; color: var(--navy-800); }
 }
+
+/* « Mot de passe oublié ? » under the password field */
+.auth-forgot { display: inline-block; margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--accent-ink, var(--accent)); text-decoration: underline; text-underline-offset: 3px; min-height: 24px; }
+.auth-forgot:hover { text-decoration-thickness: 2px; }
+.auth-actions { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-4); }

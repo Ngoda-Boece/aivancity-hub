@@ -16,6 +16,7 @@ export const NAV = [
 
 const ROUTES = [
   { pattern: /^\/login$/, view: 'login', public: true },
+  { pattern: /^\/password$/, view: 'password', public: true },
   { pattern: /^\/assistant\/([\w-]+)$/, view: 'assistant', params: ['bot'] },
   { pattern: /^\/fiche\/([a-z0-9-]+)\/([A-Za-z0-9-]+)$/, view: 'fiche', params: ['deck', 'session'] },
   { pattern: /^\/doc\/([a-f0-9]{8,40})$/, view: 'doc', params: ['id'] },

@@ -32,7 +32,9 @@ function deckForEvent(e, decks) {
 /** Course names for documents that have no revision notebook yet. */
 const COURSE_TITLES = {
   mlops: 'MLOps', 'data-governance': 'Data Governance', 'practical-ml': 'Practical Machine Learning',
-  'coding-ai-ds': 'Coding for AI & Data Science',
+  'coding-ai-ds': 'Coding for AI & Data Science', 'info-data-security': 'Information & Data Security',
+  'compliance-ai': 'Compliance & Responsible AI', 'ai-clinic': 'AI Clinic', anglais: 'Anglais',
+  'hr-management': 'Human Resources Management & Collective Intelligence', 'data-wrangling': 'Data Wrangling',
 };
 const courseTitle = id => COURSE_TITLES[id] || id.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
 /** Courses that only have documents (no notebook): shown too, without progress. */

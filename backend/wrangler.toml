@@ -11,14 +11,14 @@ preview_urls = false
 directory = "../frontend"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*"]
+run_worker_first = ["/api/*", "/.well-known/security.txt"]
 
 # iconv-lite (tiré par body-parser) ne se charge pas dans workerd : remplacé par un module UTF-8 minimal.
 [alias]
 "iconv-lite" = "./src/lib/iconv-lite-worker.js"
 # Le scraper local (Playwright) n'existe pas sur Workers.
 "playwright" = "./src/lib/unavailable-worker.js"
-# Pas d'envoi SMTP sur Workers (pas de sockets SMTP) : nodemailer est exclu du bundle.
+# nodemailer ne tourne pas sur Workers : les e-mails y partent par socket TCP (worker-mailer), voir services/mail.js.
 "nodemailer" = "./src/lib/unavailable-worker.js"
 
 [[d1_databases]]
@@ -53,6 +53,9 @@ EDUSIGN_URL = "https://edusign.app/student/login"
 VAPID_SUBJECT = "https://github.com/Ngoda-Boece/aivancity-hub"
 # Secrets (wrangler secret put) : JWT_SECRET, INVITE_CODES, ADMIN_EMAILS, ALLOWED_EMAILS,
 # VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, GATEWAY_APP_KEY.
+# E-mails (« Mot de passe oublié », avis de changement de mot de passe) : SMTP_HOST, SMTP_PORT,
+# SMTP_SECURE, SMTP_USER, SMTP_PASS, SMTP_FROM — envoi par socket TCP (worker-mailer), port 465 ou 587.
+# Sans eux, le lien « Mot de passe oublié ? » reste masqué.
 
 [observability]
 enabled = true

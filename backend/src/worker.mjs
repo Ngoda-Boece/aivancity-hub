@@ -12,6 +12,8 @@ import notificationsModule from './services/notifications.js';
 import backupModule from './services/backup.js';
 import countersModule from './services/counters.js';
 import usageModule from './services/usage.js';
+import resetsModule from './services/resets.js';
+import backgroundModule from './lib/background.js';
 import configModule from './config.js';
 import jwt from 'jsonwebtoken';
 
@@ -26,14 +28,17 @@ const PORT = 8787;
 createApp().listen(PORT);
 const express = httpServerHandler({ port: PORT });
 
-const SESSION_COOKIE = 'ah_session';
+// Current name first, then the one used before the `__Host-` rename (sessions.js).
+const SESSION_COOKIES = ['__Host-ah_session', 'ah_session'];
 
 /** Student of the request, from the signed session cookie (verified, never trusted blindly). */
 function sessionClaims(request) {
-  const raw = (request.headers.get('cookie') || '').split(/;\s*/).find(c => c.startsWith(`${SESSION_COOKIE}=`));
-  if (!raw) return null;
+  const parts = (request.headers.get('cookie') || '').split(/;\s*/);
+  const name = SESSION_COOKIES.find(n => parts.some(c => c.startsWith(`${n}=`)));
+  if (!name) return null;
+  const raw = parts.find(c => c.startsWith(`${name}=`));
   try {
-    const payload = jwt.verify(decodeURIComponent(raw.slice(SESSION_COOKIE.length + 1)), config.jwtSecret);
+    const payload = jwt.verify(decodeURIComponent(raw.slice(name.length + 1)), config.jwtSecret);
     return payload.typ === 'session' && payload.email ? payload : null;
   } catch {
     return null;
@@ -43,15 +48,20 @@ function sessionClaims(request) {
 /**
  * What a request needs from D1:
  *  - the signed-in student's rows (and his session id for revocation);
- *  - at sign-in, the account of the address typed in;
+ *  - at sign-in and « mot de passe oublié », the account of the address typed in;
+ *  - with a reset link, the account its token belongs to;
  *  - bookings compare every student's bookings (room conflicts): full « store ».
  */
 async function requestScope(request) {
   const url = new URL(request.url);
   const claims = sessionClaims(request);
   const scope = { email: claims?.email?.toLowerCase(), sid: claims?.sid };
-  if (request.method === 'POST' && url.pathname === '/api/auth/login') {
+  if (request.method === 'POST' && (url.pathname === '/api/auth/login' || url.pathname === '/api/auth/forgot')) {
     try { scope.loginEmail = String((await request.clone().json())?.email || '').toLowerCase().slice(0, 254); } catch { /* invalid body: the route answers 400 */ }
+  }
+  // Password reset link: the account is the one the (hashed) token points to.
+  if (request.method === 'POST' && url.pathname === '/api/auth/reset') {
+    try { scope.loginEmail = (await resetsModule.find((await request.clone().json())?.token))?.email; } catch { /* the route answers 400 */ }
   }
   if (url.pathname.startsWith('/api/bookings')) scope.full = ['store'];
   return scope;
@@ -76,6 +86,8 @@ export default {
       release();
       throw err;
     }
+    // Tasks started by the route after its answer (e.g. the reset e-mail) finish before the isolate sleeps.
+    ctx.waitUntil(backgroundModule.drain());
     // Streaming responses (chat) keep running; persist once the body is done or right away otherwise.
     ctx.waitUntil(exclusive(() => JsonStore.persistAll())
       .catch(err => console.error('[store] persist failed:', err.message))
@@ -91,6 +103,7 @@ export default {
       await exclusive(() => JsonStore.persistAll());
       if (result.sent) console.log(`[cron] ${result.sent} notification(s) envoyée(s)`);
       await purgeExpired(env.DB).catch(err => console.warn('[counters] purge:', err.message));
+      await env.DB.prepare('DELETE FROM password_resets WHERE expires < ?').bind(Date.now()).run().catch(err => console.warn('[resets] purge:', err.message));
       // Usage data older than 180 days.
       if (new Date(event.scheduledTime || Date.now()).getUTCMinutes() < 5) await usageModule.purge().catch(err => console.warn('[usage] purge:', err.message));
       // Daily backup between 03:00 and 03:05 UTC (dailyBackup is idempotent per day).

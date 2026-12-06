@@ -1,6 +1,6 @@
 'use strict';
 
-const { readSession } = require('../services/sessions');
+const { readSession, upgradeCookie } = require('../services/sessions');
 const accounts = require('../services/accounts');
 const { store } = require('../services/store');
 const { HttpError } = require('../lib/http');
@@ -22,12 +22,13 @@ function currentName(user) {
  * A local session is only valid while its account exists with the same
  * password version (changing the password signs out other devices).
  */
-function loadSession(req, _res, next) {
+function loadSession(req, res, next) {
   const s = readSession(req);
   const stale = s && s.user.provider === 'local' && accounts.passwordVersion(s.user.email) !== s.passwordVersion;
   if (s && !stale) {
     req.user = { ...s.user, name: currentName(s.user) };
     req.session = s;
+    upgradeCookie(res, s);
   }
   next();
 }

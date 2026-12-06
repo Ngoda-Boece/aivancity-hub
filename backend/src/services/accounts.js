@@ -36,6 +36,10 @@ async function hashPassword(password) {
   return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString('base64')}$${hash.toString('base64')}`;
 }
 
+/** A real scrypt hash of a random password, computed once: unknown addresses cost the same as known ones. */
+let dummy = null;
+const dummyHash = () => (dummy ||= hashPassword(crypto.randomBytes(18).toString('base64')));
+
 async function checkPassword(password, stored) {
   const [scheme, N, r, p, salt, hash] = String(stored).split('$');
   if (scheme !== 'scrypt') return false;
@@ -86,7 +90,8 @@ function mayCreate(key, invite) {
 
 /**
  * Signs in, creating the account on first use when sign-up is allowed.
- * Returns { status: 'created' | 'ok' | 'wrong' | 'locked' | 'invite_required' | 'signup_closed', account?, retryAfterMs? }.
+ * Returns { status: 'created' | 'ok' | 'wrong' | 'locked', account?, retryAfterMs? }.
+ * An unknown address without a valid invitation answers 'wrong', exactly like a wrong password.
  */
 async function signIn(email, password, name, invite) {
   const key = email.toLowerCase();
@@ -96,8 +101,11 @@ async function signIn(email, password, name, invite) {
   const existing = find(key);
   if (!existing) {
     if (!mayCreate(key, invite)) {
+      // Same work and same answer as a wrong password: the response must not tell
+      // whether an address has an account (account enumeration).
+      await checkPassword(password, await dummyHash());
       await recordFailure(key);
-      return { status: signupPolicy() === 'invite' ? 'invite_required' : 'signup_closed' };
+      return { status: 'wrong' };
     }
     const now = new Date().toISOString();
     const hash = await hashPassword(password);
@@ -129,6 +137,25 @@ async function changePassword(email, current, next) {
   return { status: 'ok', account: existing };
 }
 
+/**
+ * New password through an e-mailed reset link (« Mot de passe oublié »).
+ * Refused if the password changed since the link was sent (version mismatch).
+ * Bumping the version signs out every existing session; the lockout counter is cleared.
+ * Returns { status: 'ok' | 'stale' | 'missing', account? }.
+ */
+async function resetPassword(email, next, expectedVersion) {
+  const key = email.toLowerCase();
+  const existing = find(key);
+  if (!existing) return { status: 'missing' };
+  if ((existing.version || 1) !== expectedVersion) return { status: 'stale' };
+  existing.hash = await hashPassword(next);
+  existing.passwordChangedAt = new Date().toISOString();
+  existing.version = (existing.version || 1) + 1;
+  accounts.flush();
+  await counters.reset(failKey(key)).catch(() => {});
+  return { status: 'ok', account: existing };
+}
+
 /** Current password version: sessions signed with an older version are refused. */
 function passwordVersion(email) {
   return find(email)?.version ?? null;
@@ -150,4 +177,4 @@ function remove(email) {
   return true;
 }
 
-module.exports = { signupPolicy, signIn, changePassword, passwordVersion, list, remove, accounts };
+module.exports = { signupPolicy, signIn, changePassword, resetPassword, passwordVersion, list, remove, accounts };
