@@ -55,8 +55,6 @@ export default function loginView({ container, query }) {
             <div class="notice" style="margin-top:20px">${icon('info')}<div class="muted">${t('login.privacy')}</div></div>` : ''}
 
           ${!cfg.localLogin && !cfg.microsoft ? html`<div class="notice notice-warn">${icon('alert')}<div>${t('login.noMethod')}</div></div>` : ''}
-        </div>
-
         </div>`));
   bindAuthChrome(container);
 

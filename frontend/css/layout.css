@@ -196,6 +196,24 @@
 .auth-card > p { color: var(--muted); margin: var(--sp-2) 0 var(--sp-5); }
 .auth-top { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-bottom: auto; }
 .auth-foot { margin-top: auto; padding-top: var(--sp-6); text-align: center; font-size: var(--fs-xs); color: var(--muted); }
+/* Short laptop screens (or zoom at 125 %): the whole sign-in form fits without scrolling the page. */
+@media (min-width: 961px) and (max-height: 940px) {
+  .auth-panel { padding: var(--sp-4) var(--sp-7); }
+  .auth-top { margin-bottom: var(--sp-3); }
+  .auth-card h2 { margin-top: 6px !important; }
+  .auth-card > p { margin: var(--sp-1) 0 var(--sp-3); }
+  .auth-card .field { margin-bottom: var(--sp-3); gap: 4px; }
+  .auth-card .input { min-height: 40px; padding-top: 8px; padding-bottom: 8px; }
+  .auth-card .notice { margin-top: var(--sp-3) !important; padding-top: 10px; padding-bottom: 10px; }
+  .auth-foot { padding-top: var(--sp-3); }
+}
+@media (min-width: 961px) and (max-height: 820px) {
+  .auth-card > .notice:not(.notice-danger):not(.notice-ok):not(.notice-warn) { display: none; }
+}
+@media (min-width: 961px) and (max-height: 720px) {
+  .auth-card .field .hint { display: none; }
+}
+
 .divider { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-5) 0; color: var(--faint); font: var(--fw-bold) var(--fs-2xs)/1 var(--font-display); text-transform: uppercase; letter-spacing: var(--ls-caps); }
 .divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 

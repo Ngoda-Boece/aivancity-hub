@@ -65,4 +65,17 @@ router.put('/me/prefs', asyncRoute(async (req, res) => {
   res.json({ prefs: { icsUrl } });
 }));
 
+const POINTS_MAX = 10000;
+
+/** The student's AI Points total as read on Atlas (the school's own count), with the day it was noted. */
+router.put('/me/aipoints', asyncRoute(async (req, res) => {
+  const total = Number(req.body?.total);
+  new Validator()
+    .check(Number.isInteger(total) && total >= 0 && total <= POINTS_MAX, 'total', `Un nombre entier entre 0 et ${POINTS_MAX}.`)
+    .done();
+  const aiPoints = { total, at: new Date().toISOString() };
+  store.update(req.user.email, u => { u.aiPoints = aiPoints; });
+  res.json({ mine: aiPoints });
+}));
+
 module.exports = router;

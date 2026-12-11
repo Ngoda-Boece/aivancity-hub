@@ -95,7 +95,7 @@ export default function campusView({ container, query }) {
       <div class="card-head"><h2>${t('campus.services')}</h2></div>
       <div class="rows services-grid">${links.map(l => html`
         <a class="row" href="${safeUrl(l.url)}" target="_blank" rel="noopener">
-          <div class="tile-icon">${icon({ blackboard: 'book', edusign: 'pen', aimara: 'calendar', library: 'library', print: 'printer', outlook: 'mail', teams: 'users', coss: 'trophy' }[l.id] || 'external')}</div>
+          <div class="tile-icon">${icon({ blackboard: 'book', edusign: 'pen', aimara: 'calendar', library: 'library', print: 'printer', outlook: 'mail', teams: 'users', atlas: 'compass', spire: 'globe', coss: 'trophy' }[l.id] || 'external')}</div>
           <div class="row-main"><div class="row-title">${pick(l.name)}</div><div class="row-sub">${pick(l.desc)}</div></div>
           ${icon('arrowUpRight')}
         </a>`)}</div>

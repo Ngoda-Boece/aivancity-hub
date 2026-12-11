@@ -92,6 +92,7 @@
 
 .points-card { display: flex; flex-direction: column; }
 .points-big { font-size: 3.5rem; margin-top: 10px; color: var(--ink); }
+#points { scroll-margin-top: 84px; }
 .progress-ink { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .progress-ink span { background: var(--accent); }
 .more-link { margin-top: auto; padding-top: 16px; display: inline-flex; align-items: center; gap: 6px; font-weight: var(--fw-semibold); font-size: var(--fs-sm); text-decoration: none; }

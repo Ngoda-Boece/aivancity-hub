@@ -13,6 +13,7 @@ const { publicBots } = require('../data/bots');
 const { academicsFor } = require('../services/academics');
 const { isWorker } = require('../lib/runtime');
 const { upcomingEvents } = require('../services/events');
+const { store } = require('../services/store');
 
 const router = express.Router();
 const DAY = 86400000;
@@ -73,7 +74,9 @@ router.get('/dashboard', asyncRoute(async (req, res) => {
 }));
 
 router.get('/aipoints', asyncRoute(async (req, res) => {
-  res.json(await getStandings(req.user));
+  // The student's own total, copied from Atlas, is shown even without the school sheet.
+  const mine = store.user(req.user.email).aiPoints || null;
+  res.json({ ...(await getStandings(req.user)), mine });
 }));
 
 module.exports = router;

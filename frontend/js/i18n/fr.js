@@ -211,6 +211,12 @@ export default {
     notFound: 'Ton nom n’apparaît pas encore dans la feuille. Contacte l’administration.',
     howTo: 'Comment gagner des points', redeem: 'Demander',
     redeemBody: ({ name, reward, pts }) => `Bonjour,\n\nJe souhaite échanger ${pts} AI Points contre : ${reward}.\n\nMerci,\n${name}`,
+    earnHint: 'Décris l’activité (quoi, quand, ton rôle) avec tes justificatifs dans « Faire une demande » sur Atlas : l’équipe pédagogique attribue les points.', noRewards: 'Sur Atlas, les AI Points comptent pour le diplôme : pas de récompenses à échanger pour l’instant.',
+    mineEmpty: 'Note ici ton total affiché sur Atlas pour suivre ta progression.',
+    ofRequired: ({ req, pct }) => `sur ${req} requis pour le diplôme · ${pct} %`,
+    left: ({ n }) => `Encore ${n} pts à obtenir`, reached: 'Objectif du diplôme atteint',
+    asOf: ({ date }) => `relevé le ${date}`, total: 'Total Atlas', update: 'Mettre à jour', atlas: 'Faire une demande sur Atlas',
+    invalid: 'Un nombre entier entre 0 et 10 000.', saved: 'Total enregistré.',
   },
   fiche: {
     generated: 'Fiche générée à partir des documents du cours, à relire. Les sources sont entre crochets.',
@@ -467,6 +473,8 @@ export default {
   whatsnew: {
     title: 'Quoi de neuf', lede: 'Depuis ta dernière visite :', ok: 'C’est noté', cta: 'Voir mes notes', ctaHref: '#/studies',
     items: [
+      { since: '2026-12-11-atlas', icon: 'trophy', title: 'Tes AI Points dans le Hub', body: 'Dans Vie étudiante, ton total AI Points (relevé sur Atlas), l’objectif de 1 250 pour le diplôme et ce qu’il reste. Atlas et Spire sont aussi dans Campus › Services en ligne.' },
+      { since: '2026-12-11-atlas', icon: 'check', title: 'Deux corrections', body: 'La page de connexion tient sur l’écran d’un PC sans déborder, et « Comment gagner des points » descend directement aux AI Points.' },
       { since: '2026-12-07-seances', icon: 'book', title: 'Séances nommées', body: 'Dans Cours, chaque séance affiche le nom de son chapitre, même quand elle n’a pas encore de fiche.' },
       { since: '2026-12-06-rappels-taches', icon: 'bell', title: 'Rappels pour tes tâches', body: 'Une tâche avec une date t’envoie maintenant une notification avant l’échéance : 3 jours avant et la veille, ou ce que tu choisis dans Paramètres › Notifications (7 jours, 3 jours, 2 jours, la veille, le jour même). Merci pour l’idée !' },
       { since: '2026-12-03-tri-docs', icon: 'folder', title: 'Documents mieux rangés', body: 'Dans Cours, chaque séance montre le support puis son TP. Les autres documents sont dans un menu replié, avec un sous-menu par dossier, et tes propres travaux à part dans « Mes travaux ».' },

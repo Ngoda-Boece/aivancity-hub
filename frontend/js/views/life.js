@@ -5,6 +5,7 @@ import { state } from '../core/state.js';
 import { api } from '../core/api.js';
 import * as f from '../core/format.js';
 import { demoBadge, skeletonRows, emptyState, errorState, pointsLevel } from '../components/bits.js';
+import { toast, toastError } from '../components/toast.js';
 
 const mailto = (to, subject, body) => `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
@@ -14,7 +15,7 @@ function googleCalUrl(ev) {
   return `https://calendar.google.com/calendar/render?${p}`;
 }
 
-export default function lifeView({ container }) {
+export default function lifeView({ container, anchor }) {
   const { aipoints, bdeEmail } = state.campus;
   const name = state.user.name;
 
@@ -58,7 +59,8 @@ export default function lifeView({ container }) {
         <div class="card">
           <div class="card-head"><h3>${t('points.earn')}</h3></div>
           <div class="rows">${aipoints.earn.map(e => html`
-            <div class="row"><span class="badge badge-ink mono">+${e.pts}</span><div class="row-main">${pick(e.label)}</div></div>`)}</div>
+            <div class="row">${e.pts ? html`<span class="badge badge-ink mono">+${e.pts}</span>` : icon('check')}<div class="row-main">${pick(e.label)}</div></div>`)}</div>
+          <p class="muted" style="margin-top:10px;font-size:var(--fs-sm)">${t('points.earnHint')}</p>
         </div>
         <div class="card">
           <div class="card-head"><h3>${t('points.rewards')}</h3></div>
@@ -90,10 +92,11 @@ export default function lifeView({ container }) {
     }
   }
   on(container, 'click', '[data-retry]', loadEvents);
-  loadEvents();
+  // Events load above the AI Points section and push it down: a link to #/life#points scrolls again once they are in.
+  loadEvents().then(() => { if (anchor) document.getElementById(anchor)?.scrollIntoView({ block: 'start' }); });
 
   /* AI points */
-  const renderRewards = points => mount($('[data-rewards]', container), aipoints.rewards.map(r => {
+  const renderRewards = (points, sheet = false) => mount($('[data-rewards]', container), !sheet ? html`<p class="muted">${t('points.noRewards')}</p>` : aipoints.rewards.map(r => {
     const ok = points != null && points >= r.pts;
     return html`<div class="row">
       <span class="reward-icon">${r.icon}</span>
@@ -105,30 +108,59 @@ export default function lifeView({ container }) {
     </div>`;
   }));
 
+  /** Own total copied from Atlas (the school's count), with the diploma target. */
+  const renderMine = (meEl, mine) => {
+    const req = aipoints.required;
+    const pts = mine?.total ?? null;
+    const pct = pts == null ? 0 : Math.min(100, Math.round((pts / req) * 100));
+    mount(meEl, html`
+      <span class="eyebrow" style="color:var(--lime-ink)">${t('points.balance')}</span>
+      <div class="stat-value points-big">${pts == null ? '—' : f.number(pts, 0)}</div>
+      <p style="font-weight:600">${pts == null ? t('points.mineEmpty') : t('points.ofRequired', { req: f.number(req, 0), pct })}</p>
+      ${pts != null ? html`<div class="progress progress-ink" style="margin:14px 0 6px"><span style="width:${pct}%"></span></div>
+        <small>${pts >= req ? t('points.reached') : t('points.left', { n: f.number(req - pts, 0) })} · ${t('points.asOf', { date: f.dayMonth(mine.at) })}</small>` : ''}
+      <form class="points-form" data-points-form style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px" novalidate>
+        <label class="sr-only" for="ptsTotal">${t('points.total')}</label>
+        <input class="input" id="ptsTotal" name="total" type="number" inputmode="numeric" min="0" max="10000" step="1" value="${pts ?? ''}" placeholder="${t('points.total')}" style="max-width:130px">
+        <button class="btn btn-sm" type="submit">${icon('refresh')}${t('points.update')}</button>
+        <a class="btn btn-sm btn-ghost" href="${safeUrl(aipoints.atlasUrl)}" target="_blank" rel="noopener">${t('points.atlas')} ${icon('arrowUpRight')}</a>
+      </form>`);
+  };
+
+  on(container, 'submit', '[data-points-form]', async (e, form) => {
+    e.preventDefault();
+    const total = Number(form.total.value);
+    if (!Number.isInteger(total) || total < 0 || total > 10000) { toastError(new Error(t('points.invalid'))); return; }
+    try {
+      const d = await api.put('/me/aipoints', { total });
+      renderMine($('[data-me]', container), d.mine);
+      toast(t('points.saved'), { type: 'ok', timeout: 1800 });
+    } catch (err) { toastError(err); }
+  });
+
   (async () => {
     const meEl = $('[data-me]', container);
     const boardEl = $('[data-board]', container);
-    if (!state.capabilities.aipoints) {
-      mount(meEl, html`<span class="eyebrow" style="color:var(--lime-ink)">${t('points.balance')}</span><div class="stat-value" style="margin:12px 0">—</div><p>${t('points.notConfigured')}</p>`);
-      mount(boardEl, emptyState('trophy', t('points.leaderboard'), t('points.notConfiguredBoard')));
-      renderRewards(null);
-      return;
-    }
     try {
       const d = await api.get('/aipoints');
-      const pts = d.me?.points ?? null;
-      const lvl = pts != null ? pointsLevel(pts, aipoints.levels) : null;
-      mount(meEl, d.me ? html`
+      if (!d.configured || !d.me) {
+        renderMine(meEl, d.mine);
+        mount(boardEl, emptyState('trophy', t('points.leaderboard'), t('points.notConfiguredBoard')));
+        renderRewards(null);
+        return;
+      }
+      const pts = d.me.points;
+      const lvl = pointsLevel(pts, aipoints.levels);
+      mount(meEl, html`
         <span class="eyebrow" style="color:var(--lime-ink)">${t('points.balance')}</span>
         <div class="stat-value points-big">${f.number(pts, 0)}</div>
         <p style="font-weight:600">${t('points.rank', { rank: d.me.rank, total: d.total })} · ${pick(lvl.current?.name)}</p>
         ${lvl.next ? html`<div class="progress progress-ink" style="margin:14px 0 6px"><span style="width:${lvl.progress}%"></span></div>
-          <small>${t('points.toNext', { n: lvl.next.min - pts, level: pick(lvl.next.name) })}</small>` : ''}`
-        : html`<span class="eyebrow" style="color:var(--lime-ink)">${t('points.balance')}</span><div class="stat-value" style="margin:12px 0">—</div><p>${t('points.notFound')}</p>`);
+          <small>${t('points.toNext', { n: lvl.next.min - pts, level: pick(lvl.next.name) })}</small>` : ''}`);
       mount(boardEl, html`<div class="card-head"><h3>${t('points.leaderboard')}</h3><span class="muted" style="margin-left:auto;font-size:var(--fs-sm)">${t('points.participants', { n: d.total })}</span></div>
         <ol class="leaderboard">${d.leaderboard.map(r => html`
           <li class="${r.isMe ? 'me' : ''}"><span class="lb-rank mono">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</span><span class="lb-name truncate">${r.name}${r.isMe ? html` <span class="badge badge-ink">${t('points.you')}</span>` : ''}</span><span class="lb-pts mono">${r.points}</span></li>`)}</ol>`);
-      renderRewards(pts);
+      renderRewards(pts, true);
     } catch (err) {
       mount(meEl, html`<p>${err.message}</p>`);
       mount(boardEl, '');

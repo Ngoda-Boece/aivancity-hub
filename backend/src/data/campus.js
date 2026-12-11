@@ -49,6 +49,8 @@ const LINKS = [
   { id: 'outlook', url: 'https://outlook.office.com/mail/', name: 'Outlook', desc: { fr: 'Messagerie de l’école', en: 'School email' } },
   { id: 'aimara', url: 'https://aivancity.myintranet.online/Calendar', name: 'Aimara', desc: { fr: 'Intranet et planning officiel', en: 'Intranet and official schedule' } },
   { id: 'teams', url: 'https://teams.microsoft.com/', name: 'Teams', desc: { fr: 'Cours à distance et groupes', en: 'Remote classes and groups' } },
+  { id: 'atlas', url: 'https://atlas.aivancity.io/me/student', name: 'Atlas', desc: { fr: 'Ton espace étudiant : examens, assiduité, offres, AI Points', en: 'Your student space: exams, attendance, job offers, AI Points' } },
+  { id: 'spire', url: 'https://www.spire.naimrod.com/', name: 'Spire', desc: { fr: 'Anglais : modules Learn et Train de la semaine', en: 'English: weekly Learn and Train modules' } },
   { id: 'coss', url: 'https://app.globalcoss.com/login', name: 'COSS', desc: { fr: 'Tes compétences : badges et retours, pour ton CV', en: 'Your skills: badges and feedback, for your CV' } },
   { id: 'print', url: 'https://print.aivancity.ai/app?service=page/UserSummary', name: { fr: 'Impression', en: 'Printing' }, desc: { fr: 'Portail d’impression du campus', en: 'Campus print portal' } },
   { id: 'library', url: 'https://univ.scholarvox.com/', name: 'Scholarvox', desc: { fr: 'Bibliothèque numérique', en: 'Digital library' } },
@@ -61,6 +63,9 @@ const CAMPUS = {
 };
 
 const AIPOINTS = {
+  // Required for the diploma (Atlas, AI Points tab, 11/12/2026).
+  required: 1250,
+  atlasUrl: 'https://atlas.aivancity.io/me/student/ai-points',
   levels: [
     { min: 0, name: { fr: 'Nouveau', en: 'Newcomer' } },
     { min: 100, name: { fr: 'Initié', en: 'Scholar' } },
@@ -68,10 +73,14 @@ const AIPOINTS = {
     { min: 300, name: { fr: 'Expert', en: 'Expert' } },
     { min: 500, name: { fr: 'Légende', en: 'Legend' } },
   ],
+  // How points are earned, as listed on Atlas (no fixed scale is published).
   earn: [
-    { pts: 5, label: { fr: 'Assister à un cours à l’heure', en: 'Attend a class on time' } },
-    { pts: 20, label: { fr: 'Rendre un devoir', en: 'Submit an assignment' } },
-    { pts: 30, label: { fr: 'Participer à un événement', en: 'Join an event' } },
+    { label: { fr: 'Mission citoyenne', en: 'Civic mission' } },
+    { label: { fr: 'Relations entreprises', en: 'Company relations' } },
+    { label: { fr: 'Vie de l’école', en: 'School life' } },
+    { label: { fr: 'Communication', en: 'Communication' } },
+    { label: { fr: 'Promotion de l’école', en: 'Promoting the school' } },
+    { label: { fr: 'Séminaires', en: 'Seminars' } },
   ],
   rewards: [
     { pts: 50, icon: '☕', label: { fr: 'Bon café', en: 'Coffee voucher' } },

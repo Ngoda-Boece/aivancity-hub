@@ -89,7 +89,7 @@ export default function homeView({ container }) {
         <div class="card-head"><h2>${t('home.shortcuts')}</h2></div>
         <div class="shortcut-grid">
           ${(state.campus?.links || []).slice(0, 6).map(l => html`
-            <a class="shortcut" href="${l.url}" target="_blank" rel="noopener">${icon({ blackboard: 'book', aimara: 'calendar', library: 'library', print: 'printer', outlook: 'mail', teams: 'users' }[l.id] || 'external')}<span>${pick(l.name)}</span></a>`)}
+            <a class="shortcut" href="${l.url}" target="_blank" rel="noopener">${icon({ blackboard: 'book', aimara: 'calendar', library: 'library', print: 'printer', outlook: 'mail', teams: 'users', atlas: 'compass', spire: 'globe', coss: 'trophy' }[l.id] || 'external')}<span>${pick(l.name)}</span></a>`)}
         </div>
       </section>
     </div>`);
@@ -285,9 +285,21 @@ export default function homeView({ container }) {
     const el = $('[data-points]', container);
     const cfg = state.campus?.aipoints || { levels: [] };
     if (!state.capabilities.aipoints) {
+      // No school sheet: the student's own Atlas total, against the diploma target.
+      const mine = await api.get('/aipoints').then(d => d.mine).catch(() => null);
+      if (mine) {
+        const req = cfg.required || 1250;
+        const pct = Math.min(100, Math.round((mine.total / req) * 100));
+        mount(el, html`<span class="eyebrow" style="color:var(--lime-ink)">AI Points</span>
+          <div class="stat-value points-big">${f.number(mine.total, 0)}</div>
+          <div class="muted" style="margin:4px 0 12px">${t('points.ofRequired', { req: f.number(req, 0), pct })}</div>
+          <div class="progress progress-ink"><span style="width:${pct}%"></span></div>
+          <a class="more-link" href="#/life#points">${t('points.howTo')} ${icon('arrowRight')}</a>`);
+        return;
+      }
       el.classList.add('is-empty');
       mount(el, html`<span class="eyebrow" style="color:var(--lime-ink)">AI Points</span>
-        <div class="points-empty">${icon('trophy')}<p class="muted">${t('points.notConfigured')}</p></div>
+        <div class="points-empty">${icon('trophy')}<p class="muted">${t('points.mineEmpty')}</p></div>
         <a class="more-link" href="#/life#points">${t('points.howTo')} ${icon('arrowRight')}</a>`);
       return;
     }

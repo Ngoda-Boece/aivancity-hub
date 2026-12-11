@@ -436,6 +436,19 @@ test('calendar link: SSRF attempts refused', async () => {
   }
 });
 
+test('AI points: own Atlas total saved and returned, bad values refused', async () => {
+  for (const total of [-1, 1.5, 'abc', 20000]) assert.equal((await call('PUT', '/me/aipoints', { total })).status, 400, String(total));
+  const r = await call('PUT', '/me/aipoints', { total: 737 });
+  assert.equal(r.status, 200);
+  const d = await (await call('GET', '/aipoints')).json();
+  assert.equal(d.mine.total, 737);
+  assert.match(d.mine.at, /^\d{4}-\d{2}-\d{2}T/);
+  const campus = await (await call('GET', '/campus')).json();
+  assert.equal(campus.aipoints.required, 1250);
+  const ids = campus.links.map(l => l.id);
+  assert.deepEqual(ids.slice(ids.indexOf('teams'), ids.indexOf('coss') + 1), ['teams', 'atlas', 'spire', 'coss']);
+});
+
 test('schedule falls back to labelled demo data; range is bounded', async () => {
   const d = await (await call('GET', '/schedule')).json();
   assert.equal(d.source, 'demo');

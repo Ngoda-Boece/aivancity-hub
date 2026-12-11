@@ -211,6 +211,12 @@ export default {
     notFound: 'Your name is not in the sheet yet. Contact the administration.',
     howTo: 'How to earn points', redeem: 'Request',
     redeemBody: ({ name, reward, pts }) => `Hello,\n\nI’d like to redeem ${pts} AI Points for: ${reward}.\n\nThanks,\n${name}`,
+    earnHint: 'Describe the activity (what, when, your role) with proof in “Make a request” on Atlas: the teaching team awards the points.', noRewards: 'On Atlas, AI Points count towards the diploma: no rewards to redeem for now.',
+    mineEmpty: 'Enter the total shown on Atlas to track your progress.',
+    ofRequired: ({ req, pct }) => `of ${req} required for the diploma · ${pct}%`,
+    left: ({ n }) => `${n} pts still to earn`, reached: 'Diploma target reached',
+    asOf: ({ date }) => `noted on ${date}`, total: 'Atlas total', update: 'Update', atlas: 'Make a request on Atlas',
+    invalid: 'A whole number between 0 and 10,000.', saved: 'Total saved.',
   },
   fiche: {
     generated: 'Notes generated from the course documents, to be checked. Sources are in brackets.',
@@ -467,6 +473,8 @@ export default {
   whatsnew: {
     title: 'What’s new', lede: 'Since your last visit:', ok: 'Got it', cta: 'See my grades', ctaHref: '#/studies',
     items: [
+      { since: '2026-12-11-atlas', icon: 'trophy', title: 'Your AI Points in the Hub', body: 'In Student life: your AI Points total (from Atlas), the 1,250 diploma target and what is left. Atlas and Spire are also in Campus › Online services.' },
+      { since: '2026-12-11-atlas', icon: 'check', title: 'Two fixes', body: 'The sign-in page now fits a laptop screen without overflowing, and “How to earn points” jumps straight to AI Points.' },
       { since: '2026-12-07-seances', icon: 'book', title: 'Named sessions', body: 'In Courses, each session now shows its chapter name, even before it has a study sheet.' },
       { since: '2026-12-06-rappels-taches', icon: 'bell', title: 'Reminders for your tasks', body: 'A task with a date now sends you a notification before it is due: 3 days before and the day before, or whatever you pick in Settings › Notifications (7 days, 3 days, 2 days, the day before, on the day). Thanks for the idea!' },
       { since: '2026-12-03-tri-docs', icon: 'folder', title: 'Tidier documents', body: 'In Courses, each session shows the course material, then its lab. Other documents sit in a folded menu with one sub-menu per folder, and your own work apart in « My work ».' },
