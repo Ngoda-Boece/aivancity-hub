@@ -467,6 +467,7 @@ export default {
   whatsnew: {
     title: 'Quoi de neuf', lede: 'Depuis ta dernière visite :', ok: 'C’est noté', cta: 'Voir mes notes', ctaHref: '#/studies',
     items: [
+      { since: '2026-12-07-seances', icon: 'book', title: 'Séances nommées', body: 'Dans Cours, chaque séance affiche le nom de son chapitre, même quand elle n’a pas encore de fiche.' },
       { since: '2026-12-06-rappels-taches', icon: 'bell', title: 'Rappels pour tes tâches', body: 'Une tâche avec une date t’envoie maintenant une notification avant l’échéance : 3 jours avant et la veille, ou ce que tu choisis dans Paramètres › Notifications (7 jours, 3 jours, 2 jours, la veille, le jour même). Merci pour l’idée !' },
       { since: '2026-12-03-tri-docs', icon: 'folder', title: 'Documents mieux rangés', body: 'Dans Cours, chaque séance montre le support puis son TP. Les autres documents sont dans un menu replié, avec un sous-menu par dossier, et tes propres travaux à part dans « Mes travaux ».' },
       { since: '2026-12-03-retours', icon: 'mail', title: 'L’équipe te répond', body: 'Quand tu écris à l’équipe, la réponse arrive dans le Hub avec une notification. Retrouve tous tes messages dans Paramètres › Aide et avis.' },

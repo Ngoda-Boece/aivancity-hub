@@ -35,6 +35,15 @@ const COURSE_TITLES = {
   'coding-ai-ds': 'Coding for AI & Data Science', 'info-data-security': 'Information & Data Security',
   'compliance-ai': 'Compliance & Responsible AI', 'ai-clinic': 'AI Clinic', anglais: 'Anglais',
   'hr-management': 'Human Resources Management & Collective Intelligence', 'data-wrangling': 'Data Wrangling',
+  'math-deep-learning': 'Mathematical Foundations of Deep Learning',
+};
+/** Without a fiche, a session takes its title from its PC folder (« C01 - Perceptron… » → « Perceptron… »). */
+const folderTitle = (list, s) => {
+  for (const x of list) {
+    const dir = String(x.source || '').split(/[\\/]/).slice(0, -1).reverse().find(p => p.toUpperCase().startsWith(s));
+    if (dir) return dir.slice(s.length).replace(/^[\s·:_-]+/, '').trim();
+  }
+  return '';
 };
 const courseTitle = id => COURSE_TITLES[id] || id.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
 /** Courses that only have documents (no notebook): shown too, without progress. */
@@ -159,7 +168,7 @@ export default function coursesView({ container }) {
         const sd = mine.filter(x => x.session === s && x.kind !== 'perso').sort(bySupportFirst);
         return html`<li>
           <details>
-            <summary><b>${s}</b><span>${fi?.title || t('courses.session')}</span>${fi?.date ? html`<small>${f.dayMonth(fi.date)}</small>` : ''}${sd.length ? html`<span class="badge">${sd.length} ${icon('book')}</span>` : ''}</summary>
+            <summary><b>${s}</b><span>${fi?.title || folderTitle(sd, s) || t('courses.session')}</span>${fi?.date ? html`<small>${f.dayMonth(fi.date)}</small>` : ''}${sd.length ? html`<span class="badge">${sd.length} ${icon('book')}</span>` : ''}</summary>
             <div class="session-body">
               <div class="course-actions">
                 ${fi ? html`<a class="btn btn-sm" href="#/fiche/${d.id}/${s}">${icon('book')}${t('courses.readFiche')}</a>` : ''}

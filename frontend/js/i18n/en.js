@@ -467,6 +467,7 @@ export default {
   whatsnew: {
     title: 'What’s new', lede: 'Since your last visit:', ok: 'Got it', cta: 'See my grades', ctaHref: '#/studies',
     items: [
+      { since: '2026-12-07-seances', icon: 'book', title: 'Named sessions', body: 'In Courses, each session now shows its chapter name, even before it has a study sheet.' },
       { since: '2026-12-06-rappels-taches', icon: 'bell', title: 'Reminders for your tasks', body: 'A task with a date now sends you a notification before it is due: 3 days before and the day before, or whatever you pick in Settings › Notifications (7 days, 3 days, 2 days, the day before, on the day). Thanks for the idea!' },
       { since: '2026-12-03-tri-docs', icon: 'folder', title: 'Tidier documents', body: 'In Courses, each session shows the course material, then its lab. Other documents sit in a folded menu with one sub-menu per folder, and your own work apart in « My work ».' },
       { since: '2026-12-03-retours', icon: 'mail', title: 'The team answers you', body: 'When you write to the team, the answer arrives in the Hub with a notification. Find all your messages in Settings › Help and feedback.' },
