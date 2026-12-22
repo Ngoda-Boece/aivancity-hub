@@ -16,18 +16,19 @@ const target = arg('remote') ? '--remote' : arg('local') ? '--local' : null;
 
 if (target) {
   const lit = `'${email}'`;
-  const count = (label, from) => `SELECT '${label}' AS quoi, COUNT(*) AS n FROM ${from}`;
-  const sql = [
+  // One column per count: D1 refuses more than 5 SELECT joined by UNION.
+  const count = (label, from) => `(SELECT COUNT(*) FROM ${from}) AS "${label}"`;
+  const sql = `SELECT ${[
     count('compte', `kv WHERE ns = 'accounts' AND key = ${lit}`),
     count('fiches de données', `kv WHERE ns NOT IN ('accounts', 'erase') AND key = ${lit}`),
     count('conversations', `chats WHERE email = ${lit}`),
     count('documents', `docs WHERE email = ${lit}`),
     count('partages', `shares WHERE email = ${lit}`),
     count('messages et avis', `feedback WHERE email = ${lit}`),
-  ].join(' UNION ALL ');
-  const rows = JSON.parse(wrangler(['d1', 'execute', 'aivancity-hub', target, '--json', '--command', sql], { quiet: true }))[0].results;
+  ].join(', ')}`;
+  const [row] = JSON.parse(wrangler(['d1', 'execute', 'aivancity-hub', target, '--json', '--command', sql], { quiet: true }))[0].results;
   console.log(`${email} (${target.slice(2)}) :`);
-  for (const r of rows) console.log(`  ${String(r.n).padStart(4)}  ${r.quoi}`);
+  for (const [quoi, n] of Object.entries(row)) console.log(`  ${String(n).padStart(4)}  ${quoi}`);
   console.log('  + mesure d’usage, copies quotidiennes, compteurs et liens de réinitialisation');
   if (!arg('yes')) {
     console.log('\nRien n’a été effacé. Relance avec --yes pour effacer définitivement.');
