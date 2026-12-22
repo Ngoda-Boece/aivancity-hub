@@ -81,7 +81,7 @@ async function notifyAdmin({ subject, lines }) {
   return deliver({
     to: config.accountNotifyEmail,
     subject: `[Aivancity Hub] ${subject}`,
-    html: `<p>${lines.map(esc).join('<br>')}</p><p>Si ce n’est pas l’étudiant concerné, supprimez le compte : <code>npm run accounts -- remove &lt;adresse&gt;</code>.</p>`,
+    html: `<p>${lines.map(esc).join('<br>')}</p><p>Si ce n’est pas l’étudiant concerné, supprimez le compte : <code>npm run effacer -- --email &lt;adresse&gt; --remote</code>.</p>`,
   });
 }
 
@@ -121,6 +121,21 @@ async function sendPasswordReset({ to, link, minutes }) {
   return deliver({ to, subject: 'Réinitialise ton mot de passe Aivancity Hub', html, text });
 }
 
+/** New account (REQUIRE_EMAIL_VERIFICATION): proves that the address belongs to the person signing up. */
+async function sendAccountConfirmation({ to, link, minutes }) {
+  const { html, text } = layout({
+    title: 'Confirme ton adresse',
+    paragraphs: [
+      'Quelqu’un (sans doute toi) veut créer un compte Aivancity Hub avec cette adresse. Pour le créer, choisis ton mot de passe avec ce lien.',
+      `Il marche une seule fois, pendant ${minutes} minutes.`,
+      'Tu n’as rien demandé ? Ignore cet e-mail : aucun compte n’est créé tant que personne n’ouvre ce lien.',
+      'EN — Someone wants to create an Aivancity Hub account with this address. The button works once, for ' + minutes + ' minutes. If it wasn’t you, ignore this e-mail.',
+    ],
+    button: { href: link, label: 'Créer mon compte', fallback: 'Le bouton ne marche pas ? Copie ce lien dans ton navigateur :' },
+  });
+  return deliver({ to, subject: 'Crée ton compte Aivancity Hub', html, text });
+}
+
 /** Tells the student their password just changed (reset link or Settings). */
 async function sendPasswordChanged({ to, when, how }) {
   const { html, text } = layout({
@@ -135,4 +150,4 @@ async function sendPasswordChanged({ to, when, how }) {
   return deliver({ to, subject: 'Ton mot de passe Aivancity Hub a été modifié', html, text });
 }
 
-module.exports = { sendAsStudent, notifyAdmin, sendPasswordReset, sendPasswordChanged, outbox };
+module.exports = { sendAsStudent, notifyAdmin, sendPasswordReset, sendPasswordChanged, sendAccountConfirmation, outbox };

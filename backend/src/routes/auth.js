@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const config = require('../config');
@@ -7,7 +8,7 @@ const microsoft = require('../services/microsoft');
 const { createSession, destroySession } = require('../services/sessions');
 const { HttpError, asyncRoute } = require('../lib/http');
 const accounts = require('../services/accounts');
-const { notifyAdmin, sendPasswordReset, sendPasswordChanged } = require('../services/mail');
+const { notifyAdmin, sendPasswordReset, sendPasswordChanged, sendAccountConfirmation } = require('../services/mail');
 const resets = require('../services/resets');
 const counters = require('../services/counters');
 const { background } = require('../lib/background');
@@ -18,6 +19,27 @@ const { rateLimit, clientIp } = require('../lib/rateLimit');
 
 const router = express.Router();
 const OAUTH_COOKIE = 'ah_oauth';
+const DEVICE_COOKIE = 'ah_device';
+const DEVICE_TTL_MS = 180 * 24 * 3600 * 1000;
+
+/**
+ * « Known device » cookie, set after a successful sign-in: wrong passwords typed elsewhere
+ * then no longer block this student here (accounts.js). It is not a session and opens nothing.
+ */
+function rememberDevice(req, res, email) {
+  if (signInSource(req, email).trusted) return;
+  const token = jwt.sign({ typ: 'device', email, did: crypto.randomUUID() }, config.jwtSecret, { expiresIn: DEVICE_TTL_MS / 1000 });
+  res.cookie(DEVICE_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: config.isProd, maxAge: DEVICE_TTL_MS, path: '/api/auth' });
+}
+
+/** Where a sign-in attempt comes from: a device this student already used, else the network address. */
+function signInSource(req, email) {
+  try {
+    const d = jwt.verify(req.cookies[DEVICE_COOKIE] || '', config.jwtSecret);
+    if (d.typ === 'device' && d.email === email && d.did) return { source: `device:${d.did}`, trusted: true };
+  } catch { /* none, expired or forged */ }
+  return { source: `ip:${clientIp(req)}`, trusted: false };
+}
 
 function domainAllowed(email) {
   const domain = email.split('@')[1]?.toLowerCase();
@@ -74,6 +96,26 @@ function localUser(email, account) {
   return { email, name: account.name || nameFromEmail(email), provider: 'local', passwordVersion: account.version };
 }
 
+/** Tells the admin about a new account, after the answer; a failure is only logged. */
+function announceAccount(req, email, account) {
+  const lines = [`Adresse : ${email}`, `Nom : ${account.name}`, `Créé le : ${account.createdAt}`, `IP : ${clientIp(req)}`];
+  background(() => notifyAdmin({ subject: `Nouveau compte : ${email}`, lines }), 'accounts');
+}
+
+/**
+ * REQUIRE_EMAIL_VERIFICATION: the account is only created from a link sent to the address,
+ * where the student chooses the password. Same tokens as « Mot de passe oublié », with
+ * version 0 meaning « no account yet ».
+ */
+async function sendConfirmation(req, email) {
+  const base = linkBase(req);
+  if (!mailReady() || !base) throw new HttpError(503, 'mail_unavailable', 'La création de compte demande un e-mail de confirmation, que le Hub ne peut pas envoyer pour le moment. Écris à l’administrateur.');
+  const { count } = await counters.hit(`forgot:${email}`, 60 * 60 * 1000);
+  if (count > RESET_PER_ADDRESS) return; // same answer: no inbox flooding
+  const token = await resets.create(email, 0);
+  background(() => sendAccountConfirmation({ to: email, link: `${base}/#/password?t=${token}`, minutes: RESET_MINUTES }), 'accounts');
+}
+
 /**
  * Sign-in with a school address (prenom.nom@domaine) and a password. The first
  * password used for an address creates the account; afterwards it is required.
@@ -92,7 +134,7 @@ router.post('/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 20, name: 
     .done();
 
   const invite = typeof req.body?.invite === 'string' ? req.body.invite.slice(0, 100) : '';
-  const result = await accounts.signIn(email, password, name || nameFromEmail(email), invite);
+  const result = await accounts.signIn(email, password, name || nameFromEmail(email), invite, signInSource(req, email));
   if (result.status === 'locked') {
     res.setHeader('Retry-After', Math.ceil(result.retryAfterMs / 1000));
     throw new HttpError(429, 'account_locked', 'Trop d’essais : compte bloqué 15 minutes.');
@@ -106,14 +148,14 @@ router.post('/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 20, name: 
     throw new HttpError(401, 'bad_credentials', msg, { password: msg });
   }
 
-  if (result.status === 'created') {
-    notifyAdmin({
-      subject: `Nouveau compte : ${email}`,
-      lines: [`Adresse : ${email}`, `Nom : ${result.account.name}`, `Créé le : ${result.account.createdAt}`, `IP : ${clientIp(req)}`],
-    }).catch(err => console.error('[accounts] Notification failed:', err.message));
+  if (result.status === 'verify') {
+    await sendConfirmation(req, email);
+    return res.status(202).json({ user: null, verify: true });
   }
+  if (result.status === 'created') announceAccount(req, email, result.account);
   const user = localUser(email, result.account);
   createSession(res, user);
+  rememberDevice(req, res, email);
   res.json({ user: { email: user.email, name: user.name, provider: user.provider }, created: result.status === 'created' });
 }));
 
@@ -128,6 +170,7 @@ router.post('/auth/password', requireAuth, rateLimit({ windowMs: 15 * 60 * 1000,
 
   const result = await accounts.changePassword(req.user.email, current, next);
   if (result.status === 'wrong') throw new HttpError(401, 'bad_credentials', 'Mot de passe actuel incorrect.', { current: 'Mot de passe actuel incorrect.' });
+  if (result.status === 'stale') throw new HttpError(409, 'stale', 'Ton mot de passe vient d’être modifié ailleurs. Reconnecte-toi.');
   if (result.status !== 'ok') throw new HttpError(404, 'no_account', 'Compte introuvable, reconnectez-vous.');
 
   await resets.clear(req.user.email).catch(() => {});
@@ -183,6 +226,13 @@ router.post('/auth/reset', rateLimit({ windowMs: 15 * 60 * 1000, max: 10, name: 
 
   const pending = await resets.find(req.body?.token);
   if (!pending) throw invalid();
+  if (pending.version === 0) { // confirmation of a new address, not a reset
+    const account = await accounts.create(pending.email, password, nameFromEmail(pending.email));
+    await resets.clear(pending.email);
+    if (!account) throw invalid();
+    announceAccount(req, pending.email, account);
+    return res.json({ ok: true, created: true });
+  }
   const result = await accounts.resetPassword(pending.email, password, pending.version);
   await resets.clear(pending.email); // single use, whatever happened
   if (result.status !== 'ok') throw invalid();
@@ -224,6 +274,8 @@ router.get('/auth/microsoft/callback', asyncRoute(async (req, res) => {
 
 router.post('/auth/logout', (req, res) => {
   destroySession(req, res);
+  // Shared computer: also forget the course PDFs and photos kept in the browser's HTTP cache.
+  res.set('Clear-Site-Data', '"cache"');
   res.json({ ok: true });
 });
 

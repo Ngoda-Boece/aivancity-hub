@@ -53,9 +53,13 @@ EDUSIGN_URL = "https://edusign.app/student/login"
 VAPID_SUBJECT = "https://github.com/Ngoda-Boece/aivancity-hub"
 # Secrets (wrangler secret put) : JWT_SECRET, INVITE_CODES, ADMIN_EMAILS, ALLOWED_EMAILS,
 # VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, GATEWAY_APP_KEY.
+# BOOKING_RECIPIENT : adresse de l'école qui reçoit les demandes de salle. À poser AVANT le déploiement :
+# sans elle, le brouillon de réservation s'ouvre sans destinataire.
 # E-mails (« Mot de passe oublié », avis de changement de mot de passe) : SMTP_HOST, SMTP_PORT,
 # SMTP_SECURE, SMTP_USER, SMTP_PASS, SMTP_FROM — envoi par socket TCP (worker-mailer), port 465 ou 587.
 # Sans eux, le lien « Mot de passe oublié ? » reste masqué.
+# Une fois l'envoi d'e-mails vérifié, REQUIRE_EMAIL_VERIFICATION = "true" (dans [vars]) exige un lien
+# de confirmation pour créer un compte. Sans SMTP, cela bloquerait les inscriptions.
 
 [observability]
 enabled = true

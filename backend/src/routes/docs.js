@@ -29,7 +29,7 @@ router.get('/docs/:id/file', asyncRoute(async (req, res) => {
     'Content-Type': 'application/pdf',
     'Content-Length': String(body.length),
     'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(row.title)}.pdf`,
-    // Private: per student; the reader keeps it for offline reading.
+    // Private: per student; the reader keeps it for offline reading (cleared at sign-out, see routes/auth.js).
     'Cache-Control': 'private, max-age=86400',
     'X-Content-Type-Options': 'nosniff',
   });

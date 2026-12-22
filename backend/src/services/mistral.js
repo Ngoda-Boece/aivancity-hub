@@ -80,6 +80,33 @@ async function readStream(provider, res, onDelta, state) {
   return full;
 }
 
+/** Longest silence accepted from a provider, before the first word or between two words. */
+const SILENCE_MS = Number(process.env.AI_SILENCE_MS) || 60000;
+
+/** One attempt with one provider, cut off when the student stops it or when it goes silent. */
+async function attempt(provider, { signal, onDelta, ...options }, state) {
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  if (signal?.aborted) stop();
+  signal?.addEventListener('abort', stop, { once: true });
+  let silent = false;
+  let timer;
+  const watch = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { silent = true; stop(); }, SILENCE_MS);
+  };
+  watch();
+  try {
+    const res = await request(provider, { ...options, signal: controller.signal });
+    return await readStream(provider, res, text => { watch(); onDelta(text); }, state);
+  } catch (err) {
+    throw silent ? new HttpError(504, 'ai_timeout', 'Le service IA ne répond pas, réessayez dans un instant.') : err;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
+  }
+}
+
 /**
  * Streams a chat completion. Calls onDelta(text) per chunk and resolves with
  * the full reply. Order: AI Gateway, then Mistral — the fallback only happens
@@ -96,8 +123,7 @@ async function streamChat({ messages, temperature, signal, onDelta, user, task =
   for (const provider of providers) {
     const state = { first: false };
     try {
-      const res = await request(provider, { messages, temperature, signal, user, task });
-      return await readStream(provider, res, onDelta, state);
+      return await attempt(provider, { messages, temperature, signal, onDelta, user, task }, state);
     } catch (err) {
       if (signal?.aborted || state.first) throw err; // stopped by the student, or already streaming
       lastError = err;

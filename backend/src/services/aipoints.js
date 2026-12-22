@@ -2,7 +2,7 @@
 
 const config = require('../config');
 const { parseCsvObjects } = require('../lib/csv');
-const { namesMatch } = require('../lib/text');
+const { namesMatch, nameFromEmail } = require('../lib/text');
 const { TtlCache } = require('../lib/cache');
 const { HttpError, fetchWithTimeout } = require('../lib/http');
 
@@ -38,7 +38,8 @@ async function loadSheet() {
 
 function findStudent(rows, user) {
   return rows.find(r => r.email && r.email === user.email.toLowerCase())
-    || rows.find(r => r.name && namesMatch(r.name, user.name))
+    // The name of the address, never the display name: a student chooses that one freely.
+    || rows.find(r => r.name && namesMatch(r.name, nameFromEmail(user.email)))
     || null;
 }
 

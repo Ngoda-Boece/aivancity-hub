@@ -22,9 +22,11 @@ test('AI points: matches by email first, then exact name set — never by substr
   const rows = normalizeRows(parseCsvObjects('Prénom,Nom,Email,Total points\nJean,Martin,,40\nAn,Li,,10\nMarie,Dupont,marie.dupont@aivancity.ai,"1 250"\n'));
   assert.equal(rows[2].points, 1250);
   assert.equal(findStudent(rows, { email: 'MARIE.DUPONT@aivancity.ai', name: 'X' }).name, 'Marie Dupont');
-  assert.equal(findStudent(rows, { email: 'x@y.z', name: 'martin JEAN' }).points, 40);
+  assert.equal(findStudent(rows, { email: 'martin.jean@y.z', name: 'X' }).points, 40);
   // The old fuzzy matcher let "an" match "Jean Martin".
-  assert.equal(findStudent(rows, { email: 'x@y.z', name: 'An' }), null);
+  assert.equal(findStudent(rows, { email: 'an@y.z', name: 'An' }), null);
+  // The display name is chosen by the student: taking a classmate's name must not show his points.
+  assert.equal(findStudent(rows, { email: 'paul.durand@y.z', name: 'Jean Martin' }), null);
 });
 
 test('names: accent/case/order-insensitive exact matching', () => {

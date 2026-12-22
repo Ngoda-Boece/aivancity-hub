@@ -84,7 +84,8 @@ router.post('/bookings', rateLimit({ windowMs: 60 * 60 * 1000, max: 10, name: 'b
   if (conflict) throw new HttpError(409, 'conflict', `Déjà demandée via le Hub : ${conflict.start}–${conflict.end}.`);
 
   const subject = `Réservation salle ${b.room} — ${b.roomName} — ${b.date} ${b.start}-${b.end}`;
-  const delivery = await sendAsStudent({ session: req.session, user: req.user, to: config.bookingRecipient, subject, html: emailHtml(b, req.user) });
+  // Without a configured recipient (BOOKING_RECIPIENT), the student gets a draft to address himself.
+  const delivery = !config.bookingRecipient ? { sent: false, via: 'mailto' } : await sendAsStudent({ session: req.session, user: req.user, to: config.bookingRecipient, subject, html: emailHtml(b, req.user) });
 
   const booking = {
     id: crypto.randomUUID(),

@@ -19,7 +19,7 @@ const MAX = 200;
 const STATUSES = ['saved', 'applied', 'interview', 'offer', 'rejected'];
 const ID = /^[\w-]{8,64}$/;
 const isUrl = v => { try { return ['http:', 'https:'].includes(new URL(v).protocol); } catch { return false; } };
-const isDateTime = v => typeof v === 'string' && !Number.isNaN(Date.parse(v)) && /^\d{4}-\d{2}-\d{2}/.test(v);
+const isDateTime = v => typeof v === 'string' && !Number.isNaN(Date.parse(v)) && isDate(v.slice(0, 10));
 
 const list = email => store.get(email)?.applications || [];
 

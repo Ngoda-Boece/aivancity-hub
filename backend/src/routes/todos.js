@@ -58,13 +58,15 @@ router.post('/me/todos', rateLimit({ windowMs: 60 * 1000, max: 60, name: 'todos'
     return { ...item, createdAt: typeof raw.createdAt === 'string' && isDate(raw.createdAt.slice(0, 10)) ? raw.createdAt : now, updatedAt: now };
   });
   const todos = store.update(req.user.email, u => {
-    u.todos ||= [];
-    const known = new Set(u.todos.map(x => x.id));
-    for (const item of items) if (!known.has(item.id)) u.todos.push(item);
-    if (u.todos.length > MAX_TODOS) {
-      // Keep every open task first; drop the oldest finished ones beyond the cap.
-      u.todos = ordered(u.todos).slice(0, MAX_TODOS);
+    let next = [...(u.todos || [])];
+    const known = new Set(next.map(x => x.id));
+    for (const item of items) if (!known.has(item.id)) next.push(item);
+    if (next.length > MAX_TODOS) {
+      // Beyond the cap, only the oldest finished tasks go: an open one is never dropped silently.
+      if (next.filter(x => !x.done).length > MAX_TODOS) throw new HttpError(400, 'too_many', `${MAX_TODOS} tâches en cours au plus : termine ou supprime les plus anciennes.`);
+      next = ordered(next).slice(0, MAX_TODOS);
     }
+    u.todos = next;
     return u.todos;
   });
   res.status(201).json({ todos: ordered(todos) });
