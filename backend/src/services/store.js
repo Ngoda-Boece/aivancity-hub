@@ -4,6 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const config = require('../config');
 const { isWorker } = require('../lib/runtime');
+const { merge, same } = require('../lib/merge');
+
+const MAX_ATTEMPTS = 6; // conditional writes retried after a conflict
 
 /**
  * Small key → JSON persistence for per-user data (preferences, bookings,
@@ -12,17 +15,24 @@ const { isWorker } = require('../lib/runtime');
  * Two back ends, same API:
  *  - Node.js: one JSON file, debounced atomic writes (temp file + rename).
  *  - Cloudflare Workers: one D1 table `kv(ns, key, value, updated)`. The worker
- *    calls `hydrate()` before each request and `persist()` after it. Only rows
- *    whose JSON changed are written, and rows changed locally but not yet saved
- *    are never overwritten by a hydrate.
+ *    loads the rows a request needs before it and writes the changed ones after it.
+ *    Several Worker instances run at once, so every write is conditional on
+ *    `updated` (the version that was read). When another instance wrote first, the
+ *    row is read again, merged (lib/merge.js) and written again: nobody's change is lost.
  */
 class JsonStore {
-  constructor(file, ns) {
+  /**
+   * `exclusiveField`: a field two instances may not both change (the password hash).
+   * The first write wins; the other request is told so (JsonStore.conflicts).
+   */
+  constructor(file, ns, { exclusiveField = null } = {}) {
+    this.exclusiveField = exclusiveField;
     this.file = file;
     this.ns = ns || path.basename(file, '.json');
     this.data = { users: {} };
     this.timer = null;
     this.snap = new Map(); // key → JSON as last read from / written to D1
+    this.ver = new Map(); // key → `updated` of that row in D1
     this.db = null;
     if (!isWorker) {
       try {
@@ -77,51 +87,111 @@ class JsonStore {
     }
   }
 
+  isDirty(key) {
+    return key in this.data.users && JSON.stringify(this.data.users[key]) !== this.snap.get(key);
+  }
+
+  isPendingDelete(key) {
+    return this.snap.has(key) && !(key in this.data.users);
+  }
+
+  /** Forgets a row in memory only (never deleted in D1). */
+  evict(key) {
+    delete this.data.users[key];
+    this.snap.delete(key);
+    this.ver.delete(key);
+  }
+
+  /**
+   * Takes a row as D1 holds it. The object in memory is kept when nothing changed,
+   * because a request in flight may be holding a reference to it.
+   */
+  adopt({ key, value, updated }) {
+    if (this.snap.get(key) !== value || !(key in this.data.users)) this.data.users[key] = JSON.parse(value);
+    this.snap.set(key, value);
+    this.ver.set(key, updated);
+  }
+
   /** Workers: reload rows from D1, keeping keys changed locally and not yet persisted. */
   async hydrate(db) {
     this.db = db;
-    const { results } = await db.prepare('SELECT key, value FROM kv WHERE ns = ?').bind(this.ns).all();
-    const fresh = new Map(results.map(r => [r.key, r.value]));
-    const users = {};
-    // Unsaved local changes win over what is in D1.
-    for (const [key, value] of Object.entries(this.data.users)) {
-      if (JSON.stringify(value) !== this.snap.get(key)) users[key] = value;
-    }
-    for (const [key, json] of fresh) {
-      if (key in users) continue;
-      const deletedLocally = this.snap.has(key) && !(key in this.data.users);
-      if (deletedLocally) continue;
-      users[key] = JSON.parse(json);
-      this.snap.set(key, json);
+    const { results } = await db.prepare('SELECT key, value, updated FROM kv WHERE ns = ?').bind(this.ns).all();
+    const fresh = new Set();
+    for (const row of results) {
+      fresh.add(row.key);
+      if (!this.isDirty(row.key) && !this.isPendingDelete(row.key)) this.adopt(row);
     }
     for (const key of [...this.snap.keys()]) {
-      if (!fresh.has(key) && (key in this.data.users) && JSON.stringify(this.data.users[key]) === this.snap.get(key)) {
-        delete users[key]; // removed in D1 by another instance
-        this.snap.delete(key);
-      }
+      if (!fresh.has(key) && key in this.data.users && !this.isDirty(key)) this.evict(key); // removed by another instance
     }
-    this.data.users = users;
   }
 
-  /** Workers: write changed rows and delete removed ones. */
+  /** Workers: write changed rows and delete removed ones, without overwriting another instance. */
   async persist() {
     if (!this.db) return;
-    const stmts = [];
+    for (let attempt = 1; ; attempt++) {
+      const ops = this.pendingOps();
+      if (!ops.length) return;
+      const results = await this.db.batch(ops.map(o => o.stmt));
+      const refused = [];
+      ops.forEach((o, i) => {
+        if (!results[i].results?.length) { refused.push(o.key); return; }
+        if (o.json === null) { this.snap.delete(o.key); this.ver.delete(o.key); } else { this.snap.set(o.key, o.json); this.ver.set(o.key, o.version); }
+      });
+      if (!refused.length) return;
+      if (attempt === MAX_ATTEMPTS) throw new Error(`${this.ns} : ${refused.length} ligne(s) toujours en conflit après ${attempt} essais`);
+      await this.reconcile(refused);
+    }
+  }
+
+  /** One conditional statement per changed row; each returns the key only if it was applied. */
+  pendingOps() {
     const now = Date.now();
-    const writes = [];
+    const ops = [];
     for (const [key, value] of Object.entries(this.data.users)) {
       const json = JSON.stringify(value);
-      if (json !== this.snap.get(key)) {
-        stmts.push(this.db.prepare('INSERT INTO kv (ns, key, value, updated) VALUES (?, ?, ?, ?) ON CONFLICT(ns, key) DO UPDATE SET value = excluded.value, updated = excluded.updated').bind(this.ns, key, json, now));
-        writes.push([key, json]);
-      }
+      if (json === this.snap.get(key)) continue;
+      const read = this.ver.get(key);
+      const version = read === undefined ? now : Math.max(now, read + 1); // always moves forward
+      const stmt = read === undefined
+        ? this.db.prepare('INSERT INTO kv (ns, key, value, updated) VALUES (?, ?, ?, ?) ON CONFLICT(ns, key) DO NOTHING RETURNING key').bind(this.ns, key, json, version)
+        : this.db.prepare('UPDATE kv SET value = ?, updated = ? WHERE ns = ? AND key = ? AND updated = ? RETURNING key').bind(json, version, this.ns, key, read);
+      ops.push({ key, json, version, stmt });
     }
-    const removed = [...this.snap.keys()].filter(k => !(k in this.data.users));
-    for (const key of removed) stmts.push(this.db.prepare('DELETE FROM kv WHERE ns = ? AND key = ?').bind(this.ns, key));
-    if (!stmts.length) return;
-    await this.db.batch(stmts);
-    for (const [key, json] of writes) this.snap.set(key, json);
-    for (const key of removed) this.snap.delete(key);
+    for (const key of this.snap.keys()) {
+      if (key in this.data.users) continue;
+      ops.push({ key, json: null, stmt: this.db.prepare('DELETE FROM kv WHERE ns = ? AND key = ? AND updated = ? RETURNING key').bind(this.ns, key, this.ver.get(key)) });
+    }
+    return ops;
+  }
+
+  /** Another instance changed these rows since they were read: merge its version with ours. */
+  async reconcile(keys) {
+    const rows = await Promise.all(keys.map(key =>
+      this.db.prepare('SELECT key, value, updated FROM kv WHERE ns = ? AND key = ?').bind(this.ns, key).first()));
+    keys.forEach((key, i) => {
+      const row = rows[i];
+      const base = this.snap.has(key) ? JSON.parse(this.snap.get(key)) : undefined;
+      const local = this.data.users[key];
+      const remote = row ? JSON.parse(row.value) : undefined;
+
+      const f = this.exclusiveField;
+      if (f && local && !same(local[f], base?.[f]) && !same(remote?.[f], base?.[f]) && !same(local[f], remote?.[f])) {
+        // Both set a password (or the account was erased meanwhile): the first one stays.
+        JsonStore.conflicts.add(`${this.ns}:${key}`);
+        this.evict(key);
+        if (row) this.adopt(row);
+        return;
+      }
+
+      const merged = merge(base, local ?? {}, remote ?? {});
+      if (row) { this.snap.set(key, row.value); this.ver.set(key, row.updated); } else { this.snap.delete(key); this.ver.delete(key); }
+      // Removed on one side: the row stays removed, unless the other side added items since (a device…).
+      const removed = local === undefined || (base !== undefined && !row);
+      const added = Object.values(merged).some(v => Array.isArray(v) && v.length);
+      if (removed && !added) delete this.data.users[key];
+      else this.data.users[key] = merged;
+    });
   }
 
   /**
@@ -133,62 +203,93 @@ class JsonStore {
   async hydrateKeys(db, keys) {
     this.db = db;
     const want = new Set(keys.filter(Boolean).map(k => String(k).toLowerCase()));
-    for (const key of Object.keys(this.data.users)) {
-      if (want.has(key) || JsonStore.inUse.has(`${this.ns}:${key}`)) continue;
-      if (JSON.stringify(this.data.users[key]) === this.snap.get(key)) {
-        delete this.data.users[key];
-        this.snap.delete(key);
+    if (!JsonStore.held.get(this.ns)) {
+      for (const key of Object.keys(this.data.users)) {
+        if (want.has(key) || JsonStore.inUse.has(`${this.ns}:${key}`)) continue;
+        if (!this.isDirty(key)) this.evict(key);
       }
     }
     if (!want.size) return;
     const list = [...want];
-    const { results } = await db.prepare(`SELECT key, value FROM kv WHERE ns = ? AND key IN (${list.map(() => '?').join(', ')})`)
+    const { results } = await db.prepare(`SELECT key, value, updated FROM kv WHERE ns = ? AND key IN (${list.map(() => '?').join(', ')})`)
       .bind(this.ns, ...list).all();
-    const fresh = new Map(results.map(r => [r.key, r.value]));
+    const fresh = new Map(results.map(r => [r.key, r]));
     for (const key of list) {
-      const dirty = key in this.data.users && JSON.stringify(this.data.users[key]) !== this.snap.get(key);
-      const pendingDelete = this.snap.has(key) && !(key in this.data.users);
-      if (dirty || pendingDelete) continue; // local changes win until persisted
-      if (fresh.has(key)) {
-        this.data.users[key] = JSON.parse(fresh.get(key));
-        this.snap.set(key, fresh.get(key));
-      } else {
-        delete this.data.users[key];
-        this.snap.delete(key);
-      }
+      if (this.isDirty(key) || this.isPendingDelete(key)) continue; // local changes win until persisted
+      if (fresh.has(key)) this.adopt(fresh.get(key));
+      else this.evict(key);
     }
+  }
+
+  /** Keeps every loaded row of these stores in memory until the returned function is called. */
+  static hold(namespaces) {
+    for (const ns of namespaces) JsonStore.held.set(ns, (JsonStore.held.get(ns) || 0) + 1);
+    return () => { for (const ns of namespaces) JsonStore.held.set(ns, JsonStore.held.get(ns) - 1); };
   }
 
   /**
    * Workers: load what one request needs.
    * scope = { email, sid, loginEmail, full: true | ['store', …] }.
-   * Returns a release() to call once the request's changes are persisted.
+   * Returns { release, conflict }: release() once the request's changes are persisted;
+   * conflict() tells, before that, whether one of its changes was refused (see exclusiveField).
    */
   static async hydrateScope(db, scope) {
-    const held = [];
-    await Promise.all([...JsonStore.all].map(s => {
-      if (scope.full === true || (Array.isArray(scope.full) && scope.full.includes(s.ns))) return s.hydrate(db);
-      const keys = s.ns === 'revoked' ? [scope.sid] : s.ns === 'accounts' ? [scope.email, scope.loginEmail] : [scope.email];
-      for (const k of keys.filter(Boolean)) {
-        const id = `${s.ns}:${String(k).toLowerCase()}`;
-        JsonStore.inUse.set(id, (JsonStore.inUse.get(id) || 0) + 1);
-        held.push(id);
-      }
-      return s.hydrateKeys(db, keys);
-    }));
-    return () => {
-      for (const id of held) {
+    const ids = [];
+    const full = [...JsonStore.all].filter(s => scope.full === true || (Array.isArray(scope.full) && scope.full.includes(s.ns)));
+    const unhold = JsonStore.hold(full.map(s => s.ns));
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      unhold();
+      for (const id of ids) {
         const n = (JsonStore.inUse.get(id) || 1) - 1;
-        if (n <= 0) JsonStore.inUse.delete(id); else JsonStore.inUse.set(id, n);
+        if (n > 0) { JsonStore.inUse.set(id, n); continue; }
+        JsonStore.inUse.delete(id);
+        JsonStore.conflicts.delete(id); // every request concerned has seen it
       }
     };
+    try {
+      await Promise.all([...JsonStore.all].map(s => {
+        if (full.includes(s)) return s.hydrate(db);
+        const keys = s.ns === 'revoked' ? [scope.sid] : s.ns === 'accounts' ? [scope.email, scope.loginEmail] : [scope.email];
+        for (const k of keys.filter(Boolean)) {
+          const id = `${s.ns}:${String(k).toLowerCase()}`;
+          JsonStore.inUse.set(id, (JsonStore.inUse.get(id) || 0) + 1);
+          ids.push(id);
+        }
+        return s.hydrateKeys(db, keys);
+      }));
+    } catch (err) {
+      release();
+      throw err;
+    }
+    return { release, conflict: () => ids.some(id => JsonStore.conflicts.has(id)) };
   }
 
-  static async hydrateAll(db) { await Promise.all([...JsonStore.all].map(s => s.hydrate(db))); }
-  static async persistAll() { await Promise.all([...JsonStore.all].map(s => s.persist())); }
+  /** Cron: loads every row and keeps them in memory until the returned function is called. */
+  static async hydrateAll(db) {
+    const release = JsonStore.hold([...JsonStore.all].map(s => s.ns));
+    try {
+      await Promise.all([...JsonStore.all].map(s => s.hydrate(db)));
+    } catch (err) {
+      release();
+      throw err;
+    }
+    return release;
+  }
+
+  /** Writes every store; one failing does not stop the others, but it is reported. */
+  static async persistAll() {
+    const results = await Promise.allSettled([...JsonStore.all].map(s => s.persist()));
+    const failed = results.find(r => r.status === 'rejected');
+    if (failed) throw failed.reason;
+  }
 }
 JsonStore.all = new Set();
 JsonStore.inUse = new Map(); // "ns:key" → number of requests in flight using it
+JsonStore.held = new Map(); // ns → number of tasks that need all of its rows
+JsonStore.conflicts = new Set(); // "ns:key" of refused changes, until the requests concerned are done
 
 const store = new JsonStore(path.join(config.dataDir, 'store.json'), 'store');
 if (!isWorker) process.on('exit', () => store.flush());

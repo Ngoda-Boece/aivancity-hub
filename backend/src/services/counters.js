@@ -61,9 +61,16 @@ async function reset(key) {
   else memory.delete(key);
 }
 
+/** Forgets every counter whose key starts with `prefix`. */
+async function resetPrefix(prefix) {
+  const d1 = db();
+  if (d1) await d1.prepare('DELETE FROM counters WHERE key >= ? AND key < ?').bind(prefix, `${prefix}\u{10FFFF}`).run();
+  else for (const k of memory.keys()) if (k.startsWith(prefix)) memory.delete(k);
+}
+
 /** Cron housekeeping (Workers): drops expired rows. */
 async function purgeExpired(d1, now = Date.now()) {
   await d1.prepare('DELETE FROM counters WHERE expires < ?').bind(now - 60 * 1000).run();
 }
 
-module.exports = { hit, peek, reset, purgeExpired };
+module.exports = { hit, peek, reset, resetPrefix, purgeExpired };

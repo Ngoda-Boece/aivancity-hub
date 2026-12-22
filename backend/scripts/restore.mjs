@@ -33,9 +33,12 @@ if (arg('test')) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('--day AAAA-MM-JJ');
   if (!arg('yes')) { console.error(`Ceci remplace toutes les données par celles du ${day}. Relancez avec --yes.`); process.exit(1); }
   const target = arg('remote') ? '--remote' : '--local';
+  const n = JSON.parse(wrangler(['d1', 'execute', 'aivancity-hub', target, '--json', '--command',
+    `SELECT COUNT(*) AS n FROM kv_backup WHERE day = '${day}'`], { quiet: true }))[0].results[0].n;
+  if (!n) { console.error(`Aucune copie du ${day} : rien n’a changé.`); process.exit(1); }
   wrangler(['d1', 'execute', 'aivancity-hub', target, '--yes', '--command',
     `DELETE FROM kv WHERE EXISTS (SELECT 1 FROM kv_backup WHERE day = '${day}'); INSERT INTO kv (ns, key, value, updated) SELECT ns, key, value, updated FROM kv_backup WHERE day = '${day}';`]);
-  console.log(`Données restaurées depuis la copie du ${day} (${target.slice(2)}).`);
+  console.log(`${n} lignes restaurées depuis la copie du ${day} (${target.slice(2)}).`);
 } else {
   console.error('Usage : --test [--file x.sql] | --day AAAA-MM-JJ --remote --yes');
   process.exit(1);

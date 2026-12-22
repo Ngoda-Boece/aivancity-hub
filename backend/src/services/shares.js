@@ -70,4 +70,13 @@ async function revoke(email, token) {
   return true;
 }
 
-module.exports = { mine, create, find, used, revoke, DAYS, MAX_ACTIVE };
+/** Deletes every link of a student (account erased). */
+async function forget(email) {
+  const d1 = db();
+  if (d1) { await d1.prepare('DELETE FROM shares WHERE email = ?').bind(k(email)).run(); return; }
+  const all = readAll();
+  const kept = Object.fromEntries(Object.entries(all).filter(([, s]) => s.email !== k(email)));
+  if (Object.keys(kept).length !== Object.keys(all).length) writeAll(kept);
+}
+
+module.exports = { mine, create, find, used, revoke, forget, DAYS, MAX_ACTIVE };

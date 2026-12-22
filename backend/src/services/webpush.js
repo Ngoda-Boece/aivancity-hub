@@ -1,5 +1,7 @@
 'use strict';
 
+const { fetchWithTimeout } = require('../lib/http');
+
 /**
  * Web Push without dependencies (RFC 8291 message encryption, aes128gcm,
  * and RFC 8292 VAPID), built on WebCrypto so it runs both under Node.js 20+
@@ -102,7 +104,8 @@ async function sendPush(subscription, message, vapid, { ttl = 3600, urgency = 'n
     Urgency: urgency,
   };
   if (topic) headers.Topic = String(topic).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
-  const res = await fetch(subscription.endpoint, { method: 'POST', headers, body });
+  // A push service that hangs must not block the cron for every other student.
+  const res = await fetchWithTimeout(subscription.endpoint, { method: 'POST', headers, body }, 10000);
   return { ok: res.ok, status: res.status, gone: res.status === 404 || res.status === 410 };
 }
 

@@ -181,7 +181,28 @@ async function takeUnnotifiedReplies(limit = 20) {
   return results;
 }
 
+/** Deletes a student's ratings, messages and photos (account erased). */
+async function forget(email) {
+  const key = email.toLowerCase();
+  const d1 = db();
+  if (d1) {
+    const { results } = await d1.prepare('SELECT id, meta FROM feedback WHERE email = ?').bind(key).all();
+    for (const r of results) {
+      const n = photosOf(r);
+      if (n && !kv()) throw new Error('Stockage des photos (DOCS) indisponible.');
+      for (let i = 0; i < n; i++) await kv().delete(`fb/${r.id}/${i}`);
+    }
+    await d1.prepare('DELETE FROM feedback WHERE email = ?').bind(key).run();
+    return;
+  }
+  const rows = readFile();
+  const mine = rows.filter(r => r.email === key);
+  if (!mine.length) return;
+  for (const r of mine) for (let i = 0; i < MAX_PHOTOS; i++) fs.rmSync(path.join(photoDir(), `${r.id}-${i}.jpg`), { force: true });
+  fs.writeFileSync(file(), rows.filter(r => r.email !== key).map(r => `${JSON.stringify(r)}\n`).join(''));
+}
+
 module.exports = {
   add, lastRatingAt, takeUnnotified, summary, addPhoto, photo, MAX_PHOTOS,
-  reply, mine, markSeen, takeUnnotifiedReplies, REPLY_MAX,
+  reply, mine, markSeen, takeUnnotifiedReplies, forget, REPLY_MAX,
 };

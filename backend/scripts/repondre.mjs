@@ -4,7 +4,7 @@
 //   npm run repondre -- --id 3 --file reponse.txt [--local]
 //   ajouter --dry pour afficher sans écrire
 import fs from 'node:fs';
-import { wrangler, arg } from './wrangler.mjs';
+import { wrangler, arg, execSql } from './wrangler.mjs';
 
 const id = Number(arg('id'));
 const text = String(arg('file') ? fs.readFileSync(arg('file'), 'utf8') : arg('message') || '').trim();
@@ -22,5 +22,5 @@ if (!row) { console.error(`Message #${id} introuvable.`); process.exit(1); }
 if (row.kind === 'rating') { console.error(`#${id} est un avis noté : pas de réponse possible.`); process.exit(1); }
 console.log(`#${id} : ${row.message}\n${row.reply ? `(remplace la réponse : ${row.reply})\n` : ''}→ ${text}`);
 if (arg('dry')) process.exit(0);
-q(`UPDATE feedback SET reply = ${lit(text)}, replied = ${Date.now()}, reply_notified = 0, reply_seen = 0 WHERE id = ${id}`);
+execSql(`UPDATE feedback SET reply = ${lit(text)}, replied = ${Date.now()}, reply_notified = 0, reply_seen = 0 WHERE id = ${id};`, where);
 console.log('Réponse enregistrée : notification envoyée dans les 5 minutes.');

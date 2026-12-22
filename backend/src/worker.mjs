@@ -12,6 +12,7 @@ import notificationsModule from './services/notifications.js';
 import backupModule from './services/backup.js';
 import countersModule from './services/counters.js';
 import usageModule from './services/usage.js';
+import eraseModule from './services/erase.js';
 import resetsModule from './services/resets.js';
 import backgroundModule from './lib/background.js';
 import configModule from './config.js';
@@ -22,6 +23,7 @@ const { JsonStore } = storeModule;
 const { runNotifications } = notificationsModule;
 const { dailyBackup } = backupModule;
 const { purgeExpired } = countersModule;
+const { runEraseRequests } = eraseModule;
 const config = configModule;
 
 const PORT = 8787;
@@ -67,6 +69,20 @@ async function requestScope(request) {
   return scope;
 }
 
+const isWrite = method => !['GET', 'HEAD', 'OPTIONS'].includes(method);
+
+/** Same error format as middleware/errors.js, for a change that could not be stored. */
+function notSaved(status, code, message) {
+  return new Response(JSON.stringify({ error: { code, message } }), {
+    status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+  });
+}
+
+/** Housekeeping steps of the cron are independent: one failing never skips the next. */
+async function step(name, fn) {
+  try { return await fn(); } catch (err) { console.error(`[cron] ${name} :`, err.message); return null; }
+}
+
 // Serialise D1 round-trips inside one isolate so a hydrate never interleaves with a persist.
 let chain = Promise.resolve();
 const exclusive = fn => (chain = chain.then(fn, fn));
@@ -78,7 +94,7 @@ export default {
     const scope = await requestScope(request);
     // Emergency switch (wrangler var HUB_FULL_HYDRATE=1): back to loading every student.
     if (env.HUB_FULL_HYDRATE === '1') scope.full = true;
-    const release = await exclusive(() => JsonStore.hydrateScope(env.DB, scope));
+    const { release, conflict } = await exclusive(() => JsonStore.hydrateScope(env.DB, scope));
     let response;
     try {
       response = await express.fetch(request, env, ctx);
@@ -88,29 +104,56 @@ export default {
     }
     // Tasks started by the route after its answer (e.g. the reset e-mail) finish before the isolate sleeps.
     ctx.waitUntil(backgroundModule.drain());
-    // Streaming responses (chat) keep running; persist once the body is done or right away otherwise.
-    ctx.waitUntil(exclusive(() => JsonStore.persistAll())
-      .catch(err => console.error('[store] persist failed:', err.message))
-      .finally(release));
-    return response;
+    const saving = exclusive(() => JsonStore.persistAll());
+    if (!isWrite(request.method)) {
+      ctx.waitUntil(saving.catch(err => console.error('[store] persist failed:', err.message)).finally(release));
+      return response;
+    }
+    // A change is only confirmed to the student once it is stored in D1.
+    try {
+      await saving;
+      if (!conflict()) return response;
+      await response.body?.cancel();
+      return notSaved(409, 'conflict', 'Ce compte vient d’être modifié ailleurs. Réessaie.');
+    } catch (err) {
+      console.error('[store] persist failed:', err.message);
+      await response.body?.cancel();
+      return notSaved(503, 'not_saved', 'Enregistrement impossible pour le moment. Réessaie dans un instant.');
+    } finally {
+      release();
+    }
   },
 
   async scheduled(event, env, ctx) {
     globalThis.__HUB_ENV = env;
     ctx.waitUntil((async () => {
-      await exclusive(() => JsonStore.hydrateAll(env.DB));
-      const result = await runNotifications(Date.now());
-      await exclusive(() => JsonStore.persistAll());
-      if (result.sent) console.log(`[cron] ${result.sent} notification(s) envoyée(s)`);
-      await purgeExpired(env.DB).catch(err => console.warn('[counters] purge:', err.message));
-      await env.DB.prepare('DELETE FROM password_resets WHERE expires < ?').bind(Date.now()).run().catch(err => console.warn('[resets] purge:', err.message));
-      // Usage data older than 180 days.
-      if (new Date(event.scheduledTime || Date.now()).getUTCMinutes() < 5) await usageModule.purge().catch(err => console.warn('[usage] purge:', err.message));
-      // Daily backup between 03:00 and 03:05 UTC (dailyBackup is idempotent per day).
       const now = new Date(event.scheduledTime || Date.now());
-      if (now.getUTCHours() === 3 && now.getUTCMinutes() < 5) {
-        const b = await dailyBackup(env.DB, now);
-        console.log(`[backup] ${b.day} : ${b.skipped ? 'déjà faite' : `${b.rows} lignes`}`);
+      const hourly = now.getUTCMinutes() < 5;
+      // Before the notifications: an erased student must not receive any more.
+      const erased = await step('effacements', () => runEraseRequests(env.DB));
+      if (erased) console.log(`[cron] ${erased} compte(s) effacé(s)`);
+
+      await step('notifications', async () => {
+        const release = await exclusive(() => JsonStore.hydrateAll(env.DB));
+        try {
+          const result = await runNotifications(Date.now());
+          if (result.sent) console.log(`[cron] ${result.sent} notification(s) envoyée(s)`);
+        } finally {
+          await exclusive(() => JsonStore.persistAll()).finally(release);
+        }
+      });
+
+      await step('compteurs', () => purgeExpired(env.DB));
+      await step('liens expirés', () => env.DB.prepare('DELETE FROM password_resets WHERE expires < ?').bind(Date.now()).run());
+      if (hourly) {
+        await step('mesure d’usage (180 jours)', () => usageModule.purge());
+        // Signed-out sessions whose cookie has expired anyway.
+        await step('sessions révoquées', () => env.DB.prepare("DELETE FROM kv WHERE ns = 'revoked' AND json_extract(value, '$.exp') < ?").bind(Date.now()).run());
+      }
+      // Daily backup from 03:00 UTC (idempotent per day), tried again every hour if it failed.
+      if (hourly && now.getUTCHours() >= 3) {
+        const b = await step('sauvegarde', () => dailyBackup(env.DB, now));
+        if (b && !b.skipped) console.log(`[backup] ${b.day} : ${b.rows} lignes`);
       }
     })());
   },

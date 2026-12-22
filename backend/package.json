@@ -23,7 +23,8 @@
     "retours": "node scripts/retours.mjs",
     "sync:docs": "node scripts/sync-docs.mjs",
     "import:events": "node scripts/import-events.mjs",
-    "repondre": "node scripts/repondre.mjs"
+    "repondre": "node scripts/repondre.mjs",
+    "effacer": "node scripts/effacer.mjs"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

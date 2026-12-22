@@ -12,7 +12,8 @@ const scrypt = promisify(crypto.scrypt);
 const KEYLEN = 64;
 const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
-const MAX_FAILURES = 5;
+const MAX_FAILURES = 5; // from one place (a network address, or a device already used by the student)
+const MAX_FAILURES_TOTAL = 50; // from everywhere together: guessing spread over many addresses
 const LOCK_MS = 15 * 60 * 1000;
 
 /**
@@ -21,14 +22,19 @@ const LOCK_MS = 15 * 60 * 1000;
  * stored, in a file separate from user data. The plain password is never
  * stored, logged or sent anywhere.
  */
-const accounts = new JsonStore(path.join(config.dataDir, 'accounts.json'), 'accounts');
+const accounts = new JsonStore(path.join(config.dataDir, 'accounts.json'), 'accounts', { exclusiveField: 'hash' });
 if (!isWorker) process.on('exit', () => accounts.flush());
 
 /**
- * Failed sign-ins per address, shared by every instance (counters.js):
- * 5 failures within a 15-minute window lock the address until the window ends.
+ * Failed sign-ins, shared by every instance (counters.js), within a 15-minute window:
+ *  - 5 failures from one source block that source only, so a classmate typing wrong
+ *    passwords does not lock the student out;
+ *  - 50 failures from everywhere block the address for unknown sources.
+ * A device that already signed in to this account (`trusted`, see routes/auth.js) is its
+ * own source and is not affected by the failures of the others.
  */
 const failKey = email => `fail:${email}`;
+const sourceKey = (email, from) => `${failKey(email)}|${from.source}`;
 
 async function hashPassword(password) {
   const salt = crypto.randomBytes(16);
@@ -52,13 +58,22 @@ function find(email) {
   return accounts.data.users[email.toLowerCase()] || null;
 }
 
-async function lockedFor(email) {
-  const { count, resetAt } = await counters.peek(failKey(email), LOCK_MS);
-  return count >= MAX_FAILURES ? Math.max(1000, resetAt - Date.now()) : 0;
+async function lockedFor(email, from) {
+  const [mine, all] = await Promise.all([
+    counters.peek(sourceKey(email, from), LOCK_MS),
+    counters.peek(failKey(email), LOCK_MS),
+  ]);
+  const locked = mine.count >= MAX_FAILURES || (!from.trusted && all.count >= MAX_FAILURES_TOTAL);
+  return locked ? Math.max(1000, mine.resetAt - Date.now()) : 0;
 }
 
-async function recordFailure(email) {
-  await counters.hit(failKey(email), LOCK_MS);
+async function recordFailure(email, from) {
+  await Promise.all([counters.hit(sourceKey(email, from), LOCK_MS), counters.hit(failKey(email), LOCK_MS)]);
+}
+
+/** Forgets the failures of an address, whatever their source. */
+async function clearFailures(email) {
+  await Promise.all([counters.reset(failKey(email)), counters.resetPrefix(`${failKey(email)}|`)]);
 }
 
 function sameText(a, b) {
@@ -89,13 +104,48 @@ function mayCreate(key, invite) {
 }
 
 /**
+ * Creates an account; null if the address already has one.
+ * The password version starts from the clock, not from 1: when an account claimed by
+ * someone else is removed and created again by its owner, the sessions of the first
+ * one never match the new version.
+ */
+async function create(email, password, name) {
+  const key = email.toLowerCase();
+  if (find(key)) return null;
+  const hash = await hashPassword(password);
+  if (find(key)) return null;
+  const now = new Date();
+  const account = { name, hash, createdAt: now.toISOString(), passwordChangedAt: now.toISOString(), version: Math.floor(now.getTime() / 1000) };
+  accounts.data.users[key] = account;
+  accounts.flush();
+  return account;
+}
+
+/**
+ * Stores a new password. The account is read again after the (slow) hashing: another
+ * request may have reloaded or changed it meanwhile. Null if it did change.
+ */
+async function replacePassword(key, next, version) {
+  const hash = await hashPassword(next);
+  const account = find(key);
+  if (!account || (account.version || 1) !== version) return null;
+  account.hash = hash;
+  account.passwordChangedAt = new Date().toISOString();
+  account.version = version + 1;
+  accounts.flush();
+  return account;
+}
+
+/**
  * Signs in, creating the account on first use when sign-up is allowed.
- * Returns { status: 'created' | 'ok' | 'wrong' | 'locked', account?, retryAfterMs? }.
+ * `from` = { source, trusted } says where the attempt comes from (see failKey).
+ * Returns { status: 'created' | 'ok' | 'verify' | 'wrong' | 'locked', account?, retryAfterMs? }.
+ * 'verify': the address must first be confirmed by e-mail (REQUIRE_EMAIL_VERIFICATION); nothing is created.
  * An unknown address without a valid invitation answers 'wrong', exactly like a wrong password.
  */
-async function signIn(email, password, name, invite) {
+async function signIn(email, password, name, invite, from = { source: 'unknown' }) {
   const key = email.toLowerCase();
-  const wait = await lockedFor(key);
+  const wait = await lockedFor(key, from);
   if (wait) return { status: 'locked', retryAfterMs: wait };
 
   const existing = find(key);
@@ -104,37 +154,31 @@ async function signIn(email, password, name, invite) {
       // Same work and same answer as a wrong password: the response must not tell
       // whether an address has an account (account enumeration).
       await checkPassword(password, await dummyHash());
-      await recordFailure(key);
+      await recordFailure(key, from);
       return { status: 'wrong' };
     }
-    const now = new Date().toISOString();
-    const hash = await hashPassword(password);
-    if (find(key)) return signIn(email, password, name, invite); // created concurrently
-    const account = { name, hash, createdAt: now, passwordChangedAt: now, version: 1 };
-    accounts.data.users[key] = account;
-    accounts.flush();
-    return { status: 'created', account };
+    if (config.requireEmailVerification) return { status: 'verify' };
+    const account = await create(key, password, name);
+    return account ? { status: 'created', account } : signIn(email, password, name, invite, from); // created concurrently
   }
 
   if (await checkPassword(password, existing.hash)) {
-    await counters.reset(failKey(key));
+    // A trusted device leaves the shared counter alone: it is still guarding against the others.
+    await counters.reset(sourceKey(key, from));
     return { status: 'ok', account: existing };
   }
-  await recordFailure(key);
+  await recordFailure(key, from);
   return { status: 'wrong' };
 }
 
-/** Returns { status: 'ok' | 'wrong' | 'missing', account? }. */
+/** Returns { status: 'ok' | 'wrong' | 'stale' | 'missing', account? }. */
 async function changePassword(email, current, next) {
   const key = email.toLowerCase();
   const existing = find(key);
   if (!existing) return { status: 'missing' };
   if (!(await checkPassword(current, existing.hash))) return { status: 'wrong' };
-  existing.hash = await hashPassword(next);
-  existing.passwordChangedAt = new Date().toISOString();
-  existing.version = (existing.version || 1) + 1;
-  accounts.flush();
-  return { status: 'ok', account: existing };
+  const account = await replacePassword(key, next, existing.version || 1);
+  return account ? { status: 'ok', account } : { status: 'stale' };
 }
 
 /**
@@ -148,12 +192,10 @@ async function resetPassword(email, next, expectedVersion) {
   const existing = find(key);
   if (!existing) return { status: 'missing' };
   if ((existing.version || 1) !== expectedVersion) return { status: 'stale' };
-  existing.hash = await hashPassword(next);
-  existing.passwordChangedAt = new Date().toISOString();
-  existing.version = (existing.version || 1) + 1;
-  accounts.flush();
-  await counters.reset(failKey(key)).catch(() => {});
-  return { status: 'ok', account: existing };
+  const account = await replacePassword(key, next, expectedVersion);
+  if (!account) return { status: 'stale' };
+  await clearFailures(key).catch(() => {});
+  return { status: 'ok', account };
 }
 
 /** Current password version: sessions signed with an older version are refused. */
@@ -172,9 +214,9 @@ function remove(email) {
   const key = email.toLowerCase();
   if (!accounts.data.users[key]) return false;
   delete accounts.data.users[key];
-  counters.reset(failKey(key)).catch(() => {});
+  clearFailures(key).catch(() => {});
   accounts.flush();
   return true;
 }
 
-module.exports = { signupPolicy, signIn, changePassword, resetPassword, passwordVersion, list, remove, accounts };
+module.exports = { signupPolicy, signIn, create, clearFailures, changePassword, resetPassword, passwordVersion, list, remove, accounts };

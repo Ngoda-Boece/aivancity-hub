@@ -99,4 +99,14 @@ async function remove(email, id) {
   return true;
 }
 
-module.exports = { list, get, save, rename, remove, MAX_PER_BOT, MAX_MESSAGES };
+/** Deletes every conversation of a student (account erased). */
+async function forget(email) {
+  const d1 = db();
+  if (d1) { await d1.prepare('DELETE FROM chats WHERE email = ?').bind(k(email)).run(); return; }
+  const all = readAll();
+  if (!all[k(email)]) return;
+  delete all[k(email)];
+  writeAll(all);
+}
+
+module.exports = { list, get, save, rename, remove, forget, MAX_PER_BOT, MAX_MESSAGES };

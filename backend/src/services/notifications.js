@@ -89,21 +89,25 @@ async function notifyUser(email, message, options) {
   const r = record(email);
   let sent = 0;
   let failed = 0;
-  const keep = [];
+  const gone = new Set();
   for (const sub of r.subs) {
     try {
       const res = await sendPush(sub, message, config.vapid, options);
       if (res.ok) sent++;
       else failed++;
-      if (!res.gone) keep.push(sub);
+      if (res.gone) gone.add(sub.endpoint);
       if (!res.ok && !res.gone) console.warn(`[push] ${new URL(sub.endpoint).hostname} → ${res.status}`);
     } catch (err) {
       failed++;
-      keep.push(sub);
       console.warn('[push] send failed:', err.message);
     }
   }
-  if (keep.length !== r.subs.length) { r.subs = keep; save(email, r); }
+  if (gone.size) {
+    // Read again: a device may have been added while the messages were being sent.
+    const cur = record(email);
+    cur.subs = cur.subs.filter(s => !gone.has(s.endpoint));
+    save(email, cur);
+  }
   return { sent, failed };
 }
 
@@ -265,7 +269,6 @@ async function planFor(email, r, now) {
   return out;
 }
 
-/** Cron entry point: plans and sends every due notification. */
 /** Cron: tells the admins (ADMIN_EMAILS) about new ratings and messages, one push per run. */
 async function announceFeedback() {
   const items = await require('./feedback').takeUnnotified();
@@ -293,25 +296,38 @@ async function announceReplies() {
   return sent;
 }
 
+/** Plans and sends what is due for one student; returns the number of messages sent. */
+async function runForUser(email, now) {
+  const work = { ...record(email) };
+  if (!work.subs.length) return 0;
+  work.sent = { ...work.sent };
+  let total = 0;
+  for (const n of await planFor(email, work, now)) {
+    const res = await notifyUser(email, n.message, { urgency: n.urgency || 'normal', ttl: n.ttl || 4 * 3600, topic: n.message.tag });
+    if (res.sent) { work.sent[n.key] = now; total += res.sent; }
+  }
+  // Read again before saving: the student may have changed his devices or settings meanwhile.
+  // Only what the cron owns (sent, plan) is written.
+  const cur = record(email);
+  cur.sent = Object.fromEntries(Object.entries({ ...cur.sent, ...work.sent }).filter(([, ts]) => now - ts <= 7 * 24 * HOUR));
+  if (work.plan) cur.plan = work.plan;
+  delete cur.planHash;
+  save(email, cur);
+  return total;
+}
+
+/** Cron entry point: plans and sends every due notification. */
 async function runNotifications(now = Date.now()) {
   if (!config.vapid.publicKey || !config.vapid.privateKey) return { users: 0, sent: 0 };
   let total = await announceFeedback().catch(err => { console.warn('[feedback] announce:', err.message); return 0; });
   total += await announceReplies().catch(err => { console.warn('[feedback] replies:', err.message); return 0; });
   const users = Object.keys(pushStore.data.users);
+  let failed = 0;
   for (const email of users) {
-    const r = record(email);
-    if (!r.subs.length) continue;
-    const due = await planFor(email, r, now);
-    for (const n of due) {
-      const res = await notifyUser(email, n.message, { urgency: n.urgency || 'normal', ttl: n.ttl || 4 * 3600, topic: n.message.tag });
-      if (res.sent) { r.sent[n.key] = now; total += res.sent; }
-    }
-    for (const [k, ts] of Object.entries(r.sent)) if (now - ts > 7 * 24 * HOUR) delete r.sent[k];
-    const fresh = record(email); // notifyUser may have pruned devices
-    r.subs = fresh.subs;
-    save(email, r);
+    // One student's bad data must not deprive the others of their reminders.
+    try { total += await runForUser(email, now); } catch (err) { failed++; console.error('[notify] student skipped:', err.message); }
   }
-  return { users: users.length, sent: total };
+  return { users: users.length, sent: total, failed };
 }
 
 module.exports = { pushStore, publicState, subscribe, unsubscribe, setPrefs, notifyUser, runNotifications, planFor, planChange, DEFAULT_PREFS, TODO_DAYS };

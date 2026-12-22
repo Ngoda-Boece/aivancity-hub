@@ -14,6 +14,7 @@ const env = () => globalThis.__HUB_ENV || null;
 const dir = () => path.join(config.dataDir, 'docs');
 const indexFile = () => path.join(dir(), 'index.json');
 const readIndex = () => { try { return JSON.parse(fs.readFileSync(indexFile(), 'utf8')); } catch { return {}; } };
+const pdfPath = f => path.join(dir(), 'files', `${f.replace(/[^\w.-]/g, '_')}.pdf`);
 const k = email => String(email).toLowerCase();
 // `source` is the path relative to the course folder on the student's PC (no user name, no drive):
 // « Cours » uses its folders to sort the student's own work into sub-sections.
@@ -44,7 +45,27 @@ async function find(email, id) {
 async function file(row) {
   const e = env();
   if (e?.DOCS) return e.DOCS.get(row.file, 'arrayBuffer');
-  try { return fs.readFileSync(path.join(dir(), 'files', `${row.file.replace(/[^\w.-]/g, '_')}.pdf`)); } catch { return null; }
+  try { return fs.readFileSync(pdfPath(row.file)); } catch { return null; }
 }
 
-module.exports = { list, find, file, pick };
+/** Deletes a student's documents (account erased). A file another student also has is kept. */
+async function forget(email) {
+  const e = env();
+  if (e?.DB) {
+    const { results } = await e.DB.prepare('SELECT DISTINCT file FROM docs WHERE email = ? AND file NOT IN (SELECT file FROM docs WHERE email != ?)')
+      .bind(k(email), k(email)).all();
+    if (results.length && !e.DOCS) throw new Error('Stockage des documents (DOCS) indisponible.');
+    for (const r of results) await e.DOCS.delete(r.file);
+    await e.DB.prepare('DELETE FROM docs WHERE email = ?').bind(k(email)).run();
+    return;
+  }
+  const index = readIndex();
+  const mine = Object.values(index[k(email)] || {});
+  if (!mine.length) return;
+  delete index[k(email)];
+  const used = new Set(Object.values(index).flatMap(d => Object.values(d)).map(r => r.file));
+  for (const r of mine) if (!used.has(r.file)) fs.rmSync(pdfPath(r.file), { force: true });
+  fs.writeFileSync(indexFile(), JSON.stringify(index, null, 2));
+}
+
+module.exports = { list, find, file, pick, forget };
