@@ -1,6 +1,6 @@
 # Aivancity Hub — production image (API + static frontend on one origin).
 # Playwright/scraping is a local-only feature and is not installed here.
-FROM node:20-slim
+FROM node:22-slim
 
 ENV NODE_ENV=production \
     PORT=8080 \
@@ -8,7 +8,7 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 COPY backend/package*.json backend/
-RUN cd backend && npm install --omit=dev --omit=optional --no-audit --no-fund && npm cache clean --force
+RUN cd backend && npm ci --omit=dev --omit=optional --no-audit --no-fund && npm cache clean --force
 
 COPY backend/src backend/src
 COPY frontend frontend

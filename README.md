@@ -14,7 +14,7 @@ Le portail étudiant d'Aivancity : planning, assistants IA, réservation de sall
 |---|---|
 | **Aujourd'hui** | Prochain cours avec compte à rebours, journée en frise, tâches perso, échéances, AI Points, événements, raccourcis |
 | **Planning** | Grille hebdomadaire (agenda en liste sur mobile), navigation par semaine, export `.ics` d'un cours |
-| **Assistants** | 6 assistants Mistral (campus, e-mails, bien-être, entretiens, révisions, carrière) en streaming, historique local, Markdown sécurisé |
+| **Assistants** | 3 assistants (Boece pour la journée et le campus, Plume pour les e-mails, Révisions pour les cours) en streaming, conversations gardées sur le serveur, Markdown sécurisé |
 | **Études** | Notes et moyenne pondérée /20, assiduité, simulateur de moyenne (« quelle note me faut-il ? »), minuteur Pomodoro, données réelles importées (intranet + Blackboard) |
 | **Campus** | 17 salles avec filtre, réservation (avec détection des conflits), plan, services en ligne, contacts |
 | **Carrière** | Recherche de stages et d'alternances (LinkedIn + Welcome to the Jungle, Indeed, HelloWork, APEC), offres sauvegardées |
@@ -54,7 +54,9 @@ Sans aucune configuration, l'application marche déjà : on se connecte avec son
 | Événements / annonces réels | fichiers `events.json` / `announcements.json` dans `DATA_DIR` |
 | Synchro Blackboard/Aimara (local) | `ENABLE_SCRAPING=true` + Playwright |
 | Notifications push | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` |
+| Destinataire des réservations de salle | `BOOKING_RECIPIENT` (vide : brouillon sans destinataire) |
 | Bêta fermée | `INVITE_CODES`, `ALLOWED_EMAILS` |
+| Confirmation des nouveaux comptes par e-mail | `REQUIRE_EMAIL_VERIFICATION=true` (exige `SMTP_*` et `PUBLIC_URL`) |
 
 ### Format de `data/events.json`
 
@@ -102,7 +104,9 @@ docker run -p 8080:8080 -e JWT_SECRET=... -e MISTRAL_API_KEY=... -v hub-data:/da
 cd backend && npm test
 ```
 
-Les 34 tests couvrent : le parseur CSV, le parseur ICS (fuseaux horaires, récurrences, exceptions), la correspondance des noms pour les AI Points, la protection SSRF, le nettoyage de l'historique du chat, le rendu Markdown anti-XSS, et le parcours API (connexion, CSRF, streaming du chat, réservations, en-têtes de sécurité). Ils couvrent aussi l'inscription sur invitation, la révocation de session à la déconnexion, la vérification du tenant Microsoft, le repli du gateway avant le premier mot, le chiffrement Web Push (déchiffrement côté navigateur simulé) et la planification des notifications. Un faux serveur Mistral est utilisé pour le streaming.
+Les tests (lancés aussi par GitHub Actions, avec Node 22) couvrent : le parseur CSV, le parseur ICS (fuseaux horaires, récurrences, exceptions), la correspondance des noms pour les AI Points, la protection SSRF, le nettoyage de l'historique du chat, le rendu Markdown anti-XSS, et le parcours API (connexion, CSRF, streaming du chat, réservations, en-têtes de sécurité). Ils couvrent aussi l'inscription sur invitation, la révocation de session à la déconnexion, la vérification du tenant Microsoft, le repli du gateway avant le premier mot, le chiffrement Web Push (déchiffrement côté navigateur simulé) et la planification des notifications. Un faux serveur Mistral est utilisé pour le streaming.
+
+`test/workers.test.js` exécute le vrai SQL de la version Cloudflare sur une base SQLite en mémoire (`node:sqlite`, Node 22.5 ou plus ; sinon ces tests sont sautés) : écritures simultanées de plusieurs instances, tâche planifiée, effacement d'un compte.
 
 ## Architecture
 
@@ -132,7 +136,7 @@ frontend/
 
 ## Sécurité
 
-- La connexion passe soit par le SSO Microsoft (OAuth 2.0 + PKCE), soit par un compte Hub : adresse `prenom.nom@aivancity.education` + mot de passe. Le premier mot de passe saisi pour une adresse crée le compte ; il se change dans Paramètres (ce qui déconnecte les autres appareils). Seule une empreinte scrypt salée est stockée (`DATA_DIR/accounts.json`), jamais le mot de passe. 5 échecs bloquent l'adresse 15 minutes. L'administrateur (`ACCOUNT_NOTIFY_EMAIL`) reçoit un avis à chaque création de compte ; si une adresse a été réservée par quelqu'un d'autre : `npm run accounts -- remove <adresse>`.
+- La connexion passe soit par le SSO Microsoft (OAuth 2.0 + PKCE), soit par un compte Hub : adresse `prenom.nom@aivancity.education` + mot de passe. Le premier mot de passe saisi pour une adresse crée le compte ; il se change dans Paramètres (ce qui déconnecte les autres appareils). Seule une empreinte scrypt salée est stockée (`DATA_DIR/accounts.json`), jamais le mot de passe. 5 échecs bloquent 15 minutes l'endroit d'où ils viennent (adresse IP ou appareil), pas l'étudiant ; 50 échecs au total bloquent l'adresse pour les appareils inconnus. L'administrateur (`ACCOUNT_NOTIFY_EMAIL`) reçoit un avis à chaque création de compte ; si une adresse a été réservée par quelqu'un d'autre : `npm run effacer` (voir plus bas).
 - La session est stockée dans un cookie `HttpOnly` + `SameSite=Lax`. Chaque requête qui modifie des données doit porter un en-tête anti-CSRF.
 - La CSP est stricte (`script-src 'self'`). Le frontend utilise des templates qui échappent automatiquement le contenu, et le Markdown des IA est rendu sans aucun HTML actif.
 - Le chat est soumis à une limite de débit (15/min, 300/jour par utilisateur), son historique est validé côté serveur et les rôles `system` envoyés par le client sont rejetés.
@@ -146,8 +150,8 @@ frontend/
 - La connexion Microsoft n'accepte que le GUID du tenant de l'école (`MS_TENANT_ID`). L'id_token est vérifié (`tid`, `iss`, `aud`) et l'identité est le userPrincipalName.
 - La synchronisation Blackboard est réservée aux adresses de `ADMIN_EMAILS`.
 - Les abonnements push ne sont acceptés que vers les services de push connus (Google, Mozilla, Apple, Microsoft).
-- Les limites de débit et le verrouillage après 5 échecs de connexion utilisent des compteurs partagés dans D1 (table `counters`, incrément atomique) : ils tiennent même quand Cloudflare lance plusieurs instances du Worker.
-- nodemailer (envoi SMTP) n'est pas inclus dans la version Workers ; `npm audit` : 0 vulnérabilité (30/11/2026).
+- Les limites de débit et le verrouillage après des échecs de connexion utilisent des compteurs partagés dans D1 (table `counters`, incrément atomique) : ils tiennent même quand Cloudflare lance plusieurs instances du Worker.
+- Sur Workers, les e-mails partent par `worker-mailer` (nodemailer n'y fonctionne pas) ; `npm audit` : 0 vulnérabilité (30/11/2026).
 
 ## Sauvegardes
 
@@ -156,6 +160,28 @@ frontend/
 - Export hors ligne : `npm run backup` (dossier `BACKUP_DIR`, 30 sauvegardes gardées).
 - Essai de restauration sans risque : `npm run restore:test`.
 - Restauration d'un jour : `npm run restore -- --day AAAA-MM-JJ --remote --yes`.
+
+## Effacer un étudiant
+
+```bash
+cd backend
+npm run effacer -- --email <adresse> --remote         # montre ce qui serait effacé
+npm run effacer -- --email <adresse> --remote --yes   # efface, sans retour possible
+```
+
+Le script dépose une demande dans D1 ; la tâche planifiée du Worker l'exécute dans les 5 minutes (`services/erase.js`) : compte, tâches, révisions, conversations, documents, messages et photos, partages, mesure d'usage, copies quotidiennes. Les exports hors ligne de `npm run backup` et l'historique Time Travel ne sont pas touchés : restaurer une copie antérieure ferait revenir le compte.
+
+## Dépannage
+
+| Symptôme | Cause probable et remède |
+|---|---|
+| « Enregistrement impossible pour le moment » (503 `not_saved`) | L'écriture dans D1 a échoué. Voir `npx wrangler tail`, lignes `[store] persist failed`, et l'état de Cloudflare. |
+| « Ce compte vient d'être modifié ailleurs » (409 `conflict`) | Deux instances ont changé le mot de passe en même temps : la première écriture est gardée. Réessayer. |
+| Aucune notification | `npx wrangler tail`, lignes `[cron]` et `[notify] student skipped`. Vérifier `VAPID_*` (`npx wrangler secret list` montre les noms). |
+| Pas de copie du jour | La copie est retentée chaque heure à partir de 03:00 UTC ; chercher `[cron] sauvegarde` dans les journaux. |
+| « Mot de passe oublié ? » absent | `SMTP_HOST`, `SMTP_USER` ou `SMTP_PASS` manque. |
+| Plus aucun nouveau compte | `REQUIRE_EMAIL_VERIFICATION=true` sans SMTP, ou ni `INVITE_CODES` ni `ALLOWED_EMAILS`. |
+| Demande de salle sans destinataire | `BOOKING_RECIPIENT` est vide. |
 
 ## Licence
 
