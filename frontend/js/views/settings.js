@@ -165,7 +165,12 @@ export default function settingsView({ container, anchor }) {
           <div><b>${t('settings.clear')}</b><small>${t('settings.clearHint')}</small></div>
           <button class="btn btn-danger" data-clear>${icon('trash')}${t('settings.clearBtn')}</button>
         </div>
-        <p class="faint" style="font-size:var(--fs-xs);margin-top:12px">${t('settings.privacy')}</p>
+      </section>
+      <section class="card" id="confidentialite">
+        <div class="card-head"><h2>${t('settings.privacyTitle')}</h2></div>
+        <ul class="usage-facts">
+          ${['server', 'ai', 'others', 'team', 'copies', 'browser', 'erase'].map(k => html`<li>${icon('info')}<span><b>${t(`settings.privacy.${k}.title`)}</b> ${t(`settings.privacy.${k}.body`)}</span></li>`)}
+        </ul>
       </section>`)}
 
       <details class="card advanced" id="synchro-pc">
@@ -202,7 +207,10 @@ export default function settingsView({ container, anchor }) {
     setTheme(b.dataset.themeMode);
     container.querySelectorAll('[data-theme-mode]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   });
-  on(container, 'click', '[data-logout]', () => logout());
+  on(container, 'click', '[data-logout]', async (_e, b) => {
+    setBusy(b, true);
+    try { await logout(); } catch (err) { toastError(err); setBusy(b, false); }
+  });
   on(container, 'click', '[data-clear]', async () => {
     if (!(await confirmDialog({ title: t('settings.clear'), message: t('settings.clearConfirm'), confirmLabel: t('settings.clearBtn'), danger: true }))) return;
     storage.clearUserData();

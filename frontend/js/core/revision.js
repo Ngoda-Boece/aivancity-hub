@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { api, transient } from './api.js';
 import { storage, userKey } from './state.js';
 import { escapeHtml, raw } from './dom.js';
 
@@ -44,18 +44,24 @@ export function recordAnswer(cardId, correct, ms = 0) {
 
 export const pendingAnswers = () => storage.get(outboxKey(), []).length;
 
+const BATCH = 200; // what the server reads in one request (routes/revision.js)
+
 async function sendOutbox() {
-  const box = storage.get(outboxKey(), []);
-  if (!box.length) return null;
-  try {
-    const res = await api.post('/revision/answers', { items: box });
+  const key = outboxKey();
+  const summaryKey = lastSummaryKey();
+  let summary = null;
+  for (;;) {
+    const items = storage.get(key, []).slice(0, BATCH);
+    if (!items.length) return summary;
+    try {
+      ({ summary } = await api.post('/revision/answers', { items }));
+      storage.set(summaryKey, summary);
+    } catch (err) {
+      // Server trouble or session to renew: kept for later. Refused: dropped, not retried forever.
+      if (isNetworkError(err) || transient(err?.status) || err?.status === 401) return null;
+    }
     // Keep anything recorded while the request was in flight.
-    storage.set(outboxKey(), storage.get(outboxKey(), []).slice(box.length));
-    storage.set(lastSummaryKey(), res.summary);
-    return res.summary;
-  } catch (err) {
-    if (!isNetworkError(err)) storage.set(outboxKey(), []); // refused by the server: do not retry forever
-    return null;
+    storage.set(key, storage.get(key, []).slice(items.length));
   }
 }
 

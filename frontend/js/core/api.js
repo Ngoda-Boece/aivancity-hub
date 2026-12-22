@@ -41,7 +41,8 @@ async function parse(res) {
 
 const RETRY_DELAYS = [500, 1500];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const transient = status => status === 0 || status === 429 || status === 502 || status === 503 || status === 504;
+/** Network or server trouble: the same request may work later (as opposed to a refusal). */
+export const transient = status => status === 0 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
 
 /**
  * Reads are retried quietly (twice, 0.5 s then 1.5 s) when the network or the

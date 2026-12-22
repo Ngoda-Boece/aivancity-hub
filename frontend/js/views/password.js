@@ -108,9 +108,9 @@ function resetStep(container, token) {
     const btn = $('button[type=submit]', form);
     setBusy(btn, true);
     try {
-      await api.post('/auth/reset', { token, password });
+      const res = await api.post('/auth/reset', { token, password });
       pendingToken = null;
-      navigate('/login?reset=ok', { replace: true });
+      navigate(res.created ? '/login?reset=ok&created=1' : '/login?reset=ok', { replace: true });
     } catch (err) {
       if (err.code === 'reset_invalid') {
         pendingToken = null;

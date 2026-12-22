@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { api, transient } from './api.js';
 import { storage, userKey } from './state.js';
 
 /**
@@ -13,14 +13,15 @@ const outboxKey = () => userKey('todos-outbox');
 const legacyKey = () => userKey('todos');
 const listeners = new Set();
 
-let todos = null;
+let memory = null; // { owner, list }: never shown to another student signing in on the same page
 
 const sorted = list => [...list].sort((a, b) => (a.done - b.done) || (b.createdAt || '').localeCompare(a.createdAt || ''));
-const save = list => { todos = sorted(list); storage.set(cacheKey(), todos); listeners.forEach(fn => fn(todos)); };
-const isNetworkError = err => !navigator.onLine || err?.name === 'TypeError' || err?.status === 0 || err?.code === 'network';
+const save = list => { memory = { owner: cacheKey(), list: sorted(list) }; storage.set(cacheKey(), memory.list); listeners.forEach(fn => fn(memory.list)); };
+/** Worth keeping and sending again: no network, server trouble, or session to renew. */
+const sendLater = err => !navigator.onLine || err?.name === 'TypeError' || transient(err?.status) || err?.status === 401;
 
 export const onTodosChange = fn => { listeners.add(fn); return () => listeners.delete(fn); };
-export const cachedTodos = () => todos || storage.get(cacheKey(), null) || storage.get(legacyKey(), []);
+export const cachedTodos = () => (memory?.owner === cacheKey() ? memory.list : null) || storage.get(cacheKey(), null) || storage.get(legacyKey(), []);
 export const pendingCount = () => storage.get(outboxKey(), []).length;
 
 async function send(op) {
@@ -34,7 +35,7 @@ async function run(op) {
   try {
     await send(op);
   } catch (err) {
-    if (isNetworkError(err)) return queue(op);
+    if (sendLater(err)) return queue(op);
     if (err?.status === 404 && op.type !== 'add') return; // already gone on another device
     throw err;
   }
@@ -49,27 +50,36 @@ function queue(op) {
 
 const notify = () => listeners.forEach(fn => fn(cachedTodos()));
 
-/** Replays offline changes in order; stops at the first network failure. */
-export async function flushOutbox() {
-  let box = storage.get(outboxKey(), []);
-  while (box.length) {
+async function replay() {
+  const key = outboxKey();
+  for (;;) {
+    const op = storage.get(key, [])[0];
+    if (!op) return true;
     try {
-      await send(box[0]);
+      await send(op);
     } catch (err) {
-      if (isNetworkError(err)) return false;
+      if (sendLater(err)) return false;
       // A change the server refuses (e.g. task deleted elsewhere) is dropped, not retried forever.
     }
-    box = box.slice(1);
-    storage.set(outboxKey(), box);
-    if (!box.length) notify();
+    // Read again: another change may have joined the queue while this one was being sent.
+    const rest = storage.get(key, []).slice(1);
+    storage.set(key, rest);
+    if (!rest.length) notify();
   }
-  return true;
+}
+
+/** Replays offline changes in order, one run at a time; stops at the first network failure. */
+let replaying = null;
+export function flushOutbox() {
+  replaying ||= replay().finally(() => { replaying = null; });
+  return replaying;
 }
 
 /** Server list (after replaying the outbox and importing legacy local tasks). */
 export async function loadTodos() {
   await flushOutbox();
   let { todos: server } = await api.get('/me/todos');
+  if (pendingCount()) return cachedTodos(); // not all sent yet: the server's list would hide those changes
   const legacy = storage.get(legacyKey(), null);
   if (legacy?.length) {
     const known = new Set(server.map(x => x.id));
@@ -78,7 +88,7 @@ export async function loadTodos() {
   }
   if (legacy) storage.remove(legacyKey());
   save(server);
-  return todos;
+  return memory.list;
 }
 
 export async function addTodo({ title, due = null }) {

@@ -18,7 +18,7 @@ export default function loginView({ container, query }) {
           <p>${t('login.subtitle')}</p>
 
           ${query.error ? html`<div class="notice notice-danger" style="margin-bottom:16px">${icon('alert')}<div>${query.error}</div></div>` : ''}
-          ${query.reset === 'ok' ? html`<div class="notice notice-ok" style="margin-bottom:16px" role="status">${icon('check')}<div>${t('password.done')}</div></div>` : ''}
+          ${query.reset === 'ok' ? html`<div class="notice notice-ok" style="margin-bottom:16px" role="status">${icon('check')}<div>${t(query.created ? 'password.created' : 'password.done')}</div></div>` : ''}
 
           ${cfg.microsoft ? html`
             <a class="btn btn-primary btn-lg btn-block" href="/api/auth/microsoft">
@@ -69,7 +69,11 @@ export default function loginView({ container, query }) {
     const btn = $('button[type=submit]', form);
     setBusy(btn, true);
     try {
-      await api.post('/auth/login', formData(form));
+      const res = await api.post('/auth/login', formData(form));
+      if (res.verify) { // new account: confirmed from the mailbox (REQUIRE_EMAIL_VERIFICATION)
+        mount(form, html`<div class="notice notice-ok" role="status">${icon('mail')}<div>${t('login.verify')}</div></div>`);
+        return;
+      }
       await loadSession();
       let next = '/';
       try { next = sessionStorage.getItem('ah:after-login') || '/'; sessionStorage.removeItem('ah:after-login'); } catch { /* ignore */ }
