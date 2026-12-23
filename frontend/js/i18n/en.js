@@ -484,6 +484,7 @@ export default {
   whatsnew: {
     title: 'What’s new', lede: 'Since your last visit:', ok: 'Got it', cta: 'See my grades', ctaHref: '#/studies',
     items: [
+      { since: '2026-12-23-donnees', icon: 'check', title: 'Safer data', body: 'Changes made offline or on two devices are no longer lost. Signing out clears your data from this browser, and Settings › Privacy explains where your data goes, including to the AI.' },
       { since: '2026-12-11-atlas', icon: 'trophy', title: 'Your AI Points in the Hub', body: 'In Student life: your AI Points total (from Atlas), the 1,250 diploma target and what is left. Atlas and Spire are also in Campus › Online services.' },
       { since: '2026-12-11-atlas', icon: 'check', title: 'Two fixes', body: 'The sign-in page now fits a laptop screen without overflowing, and “How to earn points” jumps straight to AI Points.' },
       { since: '2026-12-07-seances', icon: 'book', title: 'Named sessions', body: 'In Courses, each session now shows its chapter name, even before it has a study sheet.' },

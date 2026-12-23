@@ -484,6 +484,7 @@ export default {
   whatsnew: {
     title: 'Quoi de neuf', lede: 'Depuis ta dernière visite :', ok: 'C’est noté', cta: 'Voir mes notes', ctaHref: '#/studies',
     items: [
+      { since: '2026-12-23-donnees', icon: 'check', title: 'Données plus sûres', body: 'Tes changements faits hors ligne ou sur deux appareils ne se perdent plus. Se déconnecter efface tes données de ce navigateur, et Paramètres › Confidentialité explique où vont tes données, y compris vers l’IA.' },
       { since: '2026-12-11-atlas', icon: 'trophy', title: 'Tes AI Points dans le Hub', body: 'Dans Vie étudiante, ton total AI Points (relevé sur Atlas), l’objectif de 1 250 pour le diplôme et ce qu’il reste. Atlas et Spire sont aussi dans Campus › Services en ligne.' },
       { since: '2026-12-11-atlas', icon: 'check', title: 'Deux corrections', body: 'La page de connexion tient sur l’écran d’un PC sans déborder, et « Comment gagner des points » descend directement aux AI Points.' },
       { since: '2026-12-07-seances', icon: 'book', title: 'Séances nommées', body: 'Dans Cours, chaque séance affiche le nom de son chapitre, même quand elle n’a pas encore de fiche.' },
